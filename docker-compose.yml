@@ -1,0 +1,54 @@
+name: districommerce
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: districommerce
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      USUARIOS_DB_PASSWORD: usuarios_dev
+      PRODUTOS_DB_PASSWORD: produtos_dev
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/postgres/init.sh:/docker-entrypoint-initdb.d/init.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d districommerce"]
+      interval: 5s
+      retries: 10
+
+  usuarios:
+    build: ./services/usuarios
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/districommerce
+      DB_PASSWORD: usuarios_dev
+      JWT_PRIVATE_KEY: file:/keys/jwt-private.pem
+      JWT_PUBLIC_KEY: file:/keys/jwt-public.pem
+      ADMIN_EMAIL: admin@districommerce.com
+      ADMIN_SENHA: admin12345
+    volumes:
+      - ./infra/keys:/keys:ro
+    ports:
+      - "${USUARIOS_PORT:-8081}:8081"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  produtos:
+    build: ./services/produtos
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/districommerce
+      DB_PASSWORD: produtos_dev
+      JWT_PUBLIC_KEY: file:/keys/jwt-public.pem
+    volumes:
+      - ./infra/keys/jwt-public.pem:/keys/jwt-public.pem:ro
+    ports:
+      - "${PRODUTOS_PORT:-8082}:8082"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  pgdata:

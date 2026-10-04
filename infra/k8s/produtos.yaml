@@ -1,0 +1,51 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: produtos
+  namespace: districommerce
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: produtos }
+  template:
+    metadata:
+      labels: { app: produtos }
+    spec:
+      containers:
+        - name: produtos
+          image: districommerce/produtos:0.1
+          imagePullPolicy: Never  # imagem carregada no minikube pelo script de deploy
+          ports:
+            - containerPort: 8082
+          env:
+            - { name: DB_URL, value: "jdbc:postgresql://postgres:5432/districommerce" }
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: db-senhas, key: produtos } }
+            - { name: JWT_PUBLIC_KEY, value: "file:/keys/jwt-public.pem" }
+          volumeMounts:
+            # Produtos recebe só a chave pública
+            - { name: chave-publica, mountPath: /keys/jwt-public.pem, subPath: jwt-public.pem, readOnly: true }
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 512Mi }
+          startupProbe:
+            httpGet: { path: /actuator/health/liveness, port: 8082 }
+            periodSeconds: 5
+            failureThreshold: 30
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: 8082 }
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: 8082 }
+      volumes:
+        - name: chave-publica
+          secret: { secretName: jwt-publica }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: produtos
+  namespace: districommerce
+spec:
+  selector: { app: produtos }
+  ports:
+    - port: 8082

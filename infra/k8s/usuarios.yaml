@@ -1,0 +1,56 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: usuarios
+  namespace: districommerce
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: usuarios }
+  template:
+    metadata:
+      labels: { app: usuarios }
+    spec:
+      containers:
+        - name: usuarios
+          image: districommerce/usuarios:0.1
+          imagePullPolicy: Never  # imagem carregada no minikube pelo script de deploy
+          ports:
+            - containerPort: 8081
+          env:
+            - { name: DB_URL, value: "jdbc:postgresql://postgres:5432/districommerce" }
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: db-senhas, key: usuarios } }
+            - { name: JWT_PRIVATE_KEY, value: "file:/keys/jwt-private.pem" }
+            - { name: JWT_PUBLIC_KEY, value: "file:/keys/jwt-public.pem" }
+            - { name: ADMIN_EMAIL, value: "admin@districommerce.com" }
+            - { name: ADMIN_SENHA, value: "admin12345" }
+          volumeMounts:
+            - { name: chave-privada, mountPath: /keys/jwt-private.pem, subPath: jwt-private.pem, readOnly: true }
+            - { name: chave-publica, mountPath: /keys/jwt-public.pem, subPath: jwt-public.pem, readOnly: true }
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 512Mi }
+          startupProbe:
+            httpGet: { path: /actuator/health/liveness, port: 8081 }
+            periodSeconds: 5
+            failureThreshold: 30
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: 8081 }
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: 8081 }
+      volumes:
+        - name: chave-privada
+          secret: { secretName: jwt-privada }
+        - name: chave-publica
+          secret: { secretName: jwt-publica }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: usuarios
+  namespace: districommerce
+spec:
+  selector: { app: usuarios }
+  ports:
+    - port: 8081

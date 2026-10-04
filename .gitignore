@@ -1,0 +1,7 @@
+target/
+*.class
+.idea/
+.vscode/
+*.iml
+infra/keys/*.pem
+replica_primaria/
