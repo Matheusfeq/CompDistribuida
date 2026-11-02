@@ -1,0 +1,51 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: estoque
+  namespace: districommerce
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: estoque }
+  template:
+    metadata:
+      labels: { app: estoque }
+    spec:
+      containers:
+        - name: estoque
+          image: districommerce/estoque:0.1
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8084
+          env:
+            - { name: DB_URL, value: "jdbc:postgresql://postgres:5432/districommerce" }
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: db-senhas, key: estoque } }
+            - { name: KAFKA_BOOTSTRAP_SERVERS, value: "kafka:9092" }
+            - { name: JWT_PUBLIC_KEY, value: "file:/keys/jwt-public.pem" }
+          volumeMounts:
+            - { name: chave-publica, mountPath: /keys/jwt-public.pem, subPath: jwt-public.pem, readOnly: true }
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 512Mi }
+          startupProbe:
+            httpGet: { path: /actuator/health/liveness, port: 8084 }
+            periodSeconds: 5
+            failureThreshold: 30
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: 8084 }
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: 8084 }
+      volumes:
+        - name: chave-publica
+          secret: { secretName: jwt-publica }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: estoque
+  namespace: districommerce
+spec:
+  selector: { app: estoque }
+  ports:
+    - port: 8084

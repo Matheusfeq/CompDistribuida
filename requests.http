@@ -1,29 +1,21 @@
-### DistriCommerce: requisições de teste (extensão "REST Client" do VS Code)
-# Clique em "Send Request" acima de cada requisição.
-# Rode na ordem: as requisições de login guardam o token usado pelas seguintes.
-# Usuários está na 18081 porque a 8081 está ocupada nesta máquina.
+### DistriCommerce: requisições de teste via API Gateway (:8080)
+# Clique em "Send Request" acima de cada requisição (extensão REST Client do VS Code).
 
-@usuarios = http://localhost:18081
-@produtos = http://localhost:8082
-
+@gateway = http://localhost:8080
 
 ############################################################
 # SAÚDE
 ############################################################
 
-### Health do serviço de Usuários
-GET {{usuarios}}/actuator/health
-
-### Health do serviço de Produtos
-GET {{produtos}}/actuator/health
-
+### Health do API Gateway
+GET {{gateway}}/actuator/health
 
 ############################################################
 # USUÁRIOS
 ############################################################
 
-### Cadastro de cliente (na segunda vez dá 409: e-mail já cadastrado)
-POST {{usuarios}}/auth/cadastro
+### Cadastro de cliente
+POST {{gateway}}/auth/cadastro
 Content-Type: application/json
 
 {
@@ -34,7 +26,7 @@ Content-Type: application/json
 
 ### Login do cliente (guarda o token)
 # @name cliente
-POST {{usuarios}}/auth/login
+POST {{gateway}}/auth/login
 Content-Type: application/json
 
 {
@@ -42,13 +34,19 @@ Content-Type: application/json
   "senha": "segredo123"
 }
 
-### Meu perfil
-GET {{usuarios}}/usuarios/me
-Authorization: Bearer {{cliente.response.body.token}}
+### Login do admin (guarda o token)
+# @name admin
+POST {{gateway}}/auth/login
+Content-Type: application/json
 
-### Adicionar endereço (guarda o id)
+{
+  "email": "admin@districommerce.com",
+  "senha": "admin12345"
+}
+
+### Adicionar endereço de entrega do cliente
 # @name endereco
-POST {{usuarios}}/usuarios/me/enderecos
+POST {{gateway}}/usuarios/me/enderecos
 Authorization: Bearer {{cliente.response.body.token}}
 Content-Type: application/json
 
@@ -61,179 +59,92 @@ Content-Type: application/json
   "uf": "CE"
 }
 
-### Listar meus endereços
-GET {{usuarios}}/usuarios/me/enderecos
-Authorization: Bearer {{cliente.response.body.token}}
-
-### Remover o endereço criado acima (204)
-DELETE {{usuarios}}/usuarios/me/enderecos/{{endereco.response.body.id}}
-Authorization: Bearer {{cliente.response.body.token}}
-
-
 ############################################################
-# PRODUTOS E CATEGORIAS (leitura pública)
+# CATÁLOGO DE PRODUTOS E PREÇOS (1 = VAREJO, 2 = ATACADO)
 ############################################################
 
-### Listar produtos (paginado)
-GET {{produtos}}/produtos
+### Listar produtos ativos (já traz qtAtacado e catálogo de preços 1 e 2)
+GET {{gateway}}/produtos
 
-### Buscar por nome, ordenando pelo preço
-GET {{produtos}}/produtos?busca=smart&sort=preco,desc
+### Consultar saldo de estoque
+GET {{gateway}}/estoque
 
-### Filtrar por categoria (Celulares)
-GET {{produtos}}/produtos?categoriaId=11111111-0000-0000-0000-000000000002
-
-### Listar categorias
-GET {{produtos}}/categorias
-
-
-############################################################
-# ADMIN
-############################################################
-
-### Login do admin (guarda o token)
-# @name admin
-POST {{usuarios}}/auth/login
-Content-Type: application/json
-
-{
-  "email": "admin@districommerce.com",
-  "senha": "admin12345"
-}
-
-### Criar categoria (guarda o id)
-# @name categoria
-POST {{produtos}}/categorias
-Authorization: Bearer {{admin.response.body.token}}
-Content-Type: application/json
-
-{
-  "nome": "Periféricos",
-  "paiId": "11111111-0000-0000-0000-000000000001"
-}
-
-### Criar produto (guarda o id; o SKU é aleatório para poder rodar várias vezes)
+### Criar produto com Catálogo Tipo 1 (Varejo) e Tipo 2 (Atacado a partir de 5 un.)
 # @name produto
-POST {{produtos}}/produtos
+POST {{gateway}}/produtos
 Authorization: Bearer {{admin.response.body.token}}
 Content-Type: application/json
 
 {
   "sku": "MOU-{{$randomInt 1000 9999}}",
-  "nome": "Mouse Gamer",
-  "descricao": "Sensor óptico",
-  "preco": 129.90,
-  "categoriaId": "{{categoria.response.body.id}}",
-  "atributos": { "dpi": 16000, "cor": "preto" }
+  "nome": "Mouse Gamer Pro",
+  "descricao": "Sensor óptico 26000 DPI",
+  "categoriaId": "11111111-0000-0000-0000-000000000001",
+  "qtAtacado": 5,
+  "precos": [
+    { "tipo": 1, "preco": 149.90 },
+    { "tipo": 2, "preco": 119.90 }
+  ],
+  "atributos": { "dpi": 26000, "cor": "preto" }
 }
 
-### Atualizar o produto criado
-PUT {{produtos}}/produtos/{{produto.response.body.id}}
+### Definir saldo de estoque para o produto criado
+PUT {{gateway}}/estoque/{{produto.response.body.id}}
 Authorization: Bearer {{admin.response.body.token}}
 Content-Type: application/json
 
 {
-  "sku": "{{produto.response.body.sku}}",
-  "nome": "Mouse Gamer RGB",
-  "preco": 99.90,
-  "categoriaId": "{{categoria.response.body.id}}",
-  "atributos": { "dpi": 16000, "cor": "preto", "rgb": true }
+  "disponivel": 50
 }
-
-### Desativar o produto (204; some da listagem, mas ainda abre por id)
-DELETE {{produtos}}/produtos/{{produto.response.body.id}}
-Authorization: Bearer {{admin.response.body.token}}
-
-### Conferir: produto desativado aparece com "ativo": false
-GET {{produtos}}/produtos/{{produto.response.body.id}}
-
 
 ############################################################
-# CASOS DE ERRO
+# PEDIDOS E SAGA KAFKA (VAREJO X ATACADO)
 ############################################################
 
-### 401: perfil sem token
-GET {{usuarios}}/usuarios/me
+### Consultar frete por CEP
+GET {{gateway}}/pedidos/frete?cep=60811905
 
-### 401: login com senha errada
-POST {{usuarios}}/auth/login
-Content-Type: application/json
-
-{
-  "email": "maria@teste.com",
-  "senha": "senhaerrada"
-}
-
-### 400: cadastro com dados inválidos
-POST {{usuarios}}/auth/cadastro
-Content-Type: application/json
-
-{
-  "nome": "",
-  "email": "nao-e-email",
-  "senha": "123"
-}
-
-### 400: endereço com CEP inválido
-POST {{usuarios}}/usuarios/me/enderecos
+### Criar pedido no ATACADO (quantidade = 5 >= qtAtacado = 5 -> aplica tipo 2 = R$ 1699.90)
+# @name pedidoAtacado
+POST {{gateway}}/pedidos
 Authorization: Bearer {{cliente.response.body.token}}
 Content-Type: application/json
 
 {
-  "cep": "123",
-  "logradouro": "Rua A",
-  "numero": "1",
-  "bairro": "Centro",
-  "cidade": "Fortaleza",
-  "uf": "CE"
+  "enderecoEntrega": {
+    "cep": "60811905",
+    "logradouro": "Av. Washington Soares",
+    "numero": "1321",
+    "bairro": "Edson Queiroz",
+    "cidade": "Fortaleza",
+    "uf": "CE"
+  },
+  "itens": [
+    {
+      "produtoId": "22222222-0000-0000-0000-000000000001",
+      "quantidade": 5
+    }
+  ]
 }
 
-### 403: cliente tentando criar produto
-POST {{produtos}}/produtos
+### Consultar meus pedidos (após ~1s a Saga Kafka avança de PENDENTE para PAGO)
+GET {{gateway}}/pedidos
 Authorization: Bearer {{cliente.response.body.token}}
-Content-Type: application/json
 
-{
-  "sku": "X-1",
-  "nome": "Não deveria criar",
-  "preco": 10
-}
-
-### 401: criar produto sem token
-POST {{produtos}}/produtos
-Content-Type: application/json
-
-{
-  "sku": "X-2",
-  "nome": "Não deveria criar",
-  "preco": 10
-}
-
-### 409: SKU já existente (CEL-001 vem dos dados de exemplo)
-POST {{produtos}}/produtos
+### Admin: simular falha no gateway de pagamento para testar compensação da Saga
+POST {{gateway}}/pagamentos/admin/mock
 Authorization: Bearer {{admin.response.body.token}}
 Content-Type: application/json
 
 {
-  "sku": "CEL-001",
-  "nome": "Duplicado",
-  "preco": 10
+  "aprovar": false
 }
 
-### 400: preço negativo
-POST {{produtos}}/produtos
+### Admin: voltar gateway de pagamento para aprovação normal
+POST {{gateway}}/pagamentos/admin/mock
 Authorization: Bearer {{admin.response.body.token}}
 Content-Type: application/json
 
 {
-  "sku": "NEG-1",
-  "nome": "Preço negativo",
-  "preco": -1
+  "aprovar": true
 }
-
-### 409: remover categoria que tem produtos (Livros)
-DELETE {{produtos}}/categorias/11111111-0000-0000-0000-000000000003
-Authorization: Bearer {{admin.response.body.token}}
-
-### 404: produto inexistente
-GET {{produtos}}/produtos/00000000-0000-0000-0000-000000000000

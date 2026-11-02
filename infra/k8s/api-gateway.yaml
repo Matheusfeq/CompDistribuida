@@ -1,0 +1,52 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-gateway
+  namespace: districommerce
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: api-gateway }
+  template:
+    metadata:
+      labels: { app: api-gateway }
+    spec:
+      containers:
+        - name: api-gateway
+          image: districommerce/api-gateway:0.1
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8080
+          env:
+            - { name: USUARIOS_URL, value: "http://usuarios:8081" }
+            - { name: PRODUTOS_URL, value: "http://produtos:8082" }
+            - { name: PEDIDOS_URL, value: "http://pedidos:8083" }
+            - { name: ESTOQUE_URL, value: "http://estoque:8084" }
+            - { name: PAGAMENTOS_URL, value: "http://pagamentos:8085" }
+            - { name: JWT_PUBLIC_KEY, value: "file:/keys/jwt-public.pem" }
+          volumeMounts:
+            - { name: chave-publica, mountPath: /keys/jwt-public.pem, subPath: jwt-public.pem, readOnly: true }
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 512Mi }
+          startupProbe:
+            httpGet: { path: /actuator/health/liveness, port: 8080 }
+            periodSeconds: 5
+            failureThreshold: 30
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: 8080 }
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: 8080 }
+      volumes:
+        - name: chave-publica
+          secret: { secretName: jwt-publica }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-gateway
+  namespace: districommerce
+spec:
+  selector: { app: api-gateway }
+  ports:
+    - port: 8080

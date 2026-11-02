@@ -344,3 +344,15 @@ INSERT INTO pedidos.frete_regiao (digito, valor, prazo_dias) VALUES
 - **Alternativa descartada: consulta REST de Pagamentos a Pedidos antes de cobrar.** Quebra a regra de comunicação só por Kafka e deixa janela de corrida.
 - **Alternativa descartada: schema compartilhado de reservas e cancelamentos.** Desfaz o isolamento por schema.
 - Com gateway mock, o teste de carga valida o fluxo da saga, não a reconciliação com um gateway real.
+
+
+---
+
+# PARTE C: ATUALIZAÇÃO SEMANAS 3 E 4 (implementado)
+
+- **[decidido]** **Catálogo de Preços por Modalidade (`1 = VAREJO`, `2 = ATACADO`) e `qt_atacado`**: implementado dentro de `services/produtos` (schema `catalogo`, ver [ADR 0001](adr/0001-precificacao-varejo-atacado-em-produtos.md)). A coluna antiga `produtos.preco` foi substituída pela tabela `catalogo_precos(produto_id, tipo, preco)` e pela coluna `produtos.qt_atacado` (`>= 2` quando possui atacado, ou `NULL` quando opera apenas no varejo).
+- **[decidido]** **Regra de cálculo do Atacado**: quando `quantidade >= qt_atacado` para um mesmo produto no pedido, o serviço de `Pedidos` aplica o preço de `ATACADO` (`tipo = 2`) a todas as unidades daquele item e grava `tipo_preco` + `preco_unitario` no snapshot de `pedidos.pedido_itens`.
+- **[decidido]** **API Gateway (`services/api-gateway`, porta `8080`)**: Spring Cloud Gateway WebMVC com CORS global centralizado, validação de assinatura/expiração do JWT RS256 na borda e repasse do header `Authorization` aos microsserviços.
+- **[decidido]** **Saga coreografada via Apache Kafka (KRaft + JSON)**: implementada entre `pedidos` (`:8083`), `estoque` (`:8084`) e `pagamentos` (`:8085`), conforme [ADR 0002](adr/0002-saga-coreografada-com-kafka-json.md).
+- **[decidido]** **Outbox transacional, `eventos_processados` e Resilience4j**: ficam reservados para a próxima entrega (tolerância a falhas).
+- **[decidido]** **Front Básico (`frontend/`, porta `3000`)**: React + Vite + TypeScript + Tailwind CSS v4 + `clsx` + Google Fonts (`Inter`), estruturado por features (`src/app`, `src/features/{catalog,checkout,orders,account,admin}`, `src/shared/{api,model,state,ui}`), com tokens de design e primitivos centralizados em `frontend/src/index.css` e `frontend/src/shared/ui/primitives.tsx`, fronteiras de importação fiscalizadas por ESLint (`frontend/eslint.config.js`), code-splitting por rota (`React.lazy`) e orçamento de bundle Brotli validado no build (`frontend/scripts/check-bundle-budget.mjs`).

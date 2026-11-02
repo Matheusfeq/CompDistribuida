@@ -1,0 +1,32 @@
+server:
+  port: 8080
+  error:
+    include-message: always
+
+spring:
+  application:
+    name: api-gateway
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          public-key-location: ${JWT_PUBLIC_KEY:file:../../infra/keys/jwt-public.pem}
+          authorities-claim-name: papel
+          authority-prefix: ROLE_
+
+gateway:
+  usuarios-url: ${USUARIOS_URL:http://localhost:8081}
+  produtos-url: ${PRODUTOS_URL:http://localhost:8082}
+  pedidos-url: ${PEDIDOS_URL:http://localhost:8083}
+  estoque-url: ${ESTOQUE_URL:http://localhost:8084}
+  pagamentos-url: ${PAGAMENTOS_URL:http://localhost:8085}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true

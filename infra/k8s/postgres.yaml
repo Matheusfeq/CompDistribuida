@@ -8,6 +8,9 @@ stringData:
   postgres: postgres
   usuarios: usuarios_dev
   produtos: produtos_dev
+  pedidos: pedidos_dev
+  estoque: estoque_dev
+  pagamentos: pagamentos_dev
 ---
 apiVersion: apps/v1
 kind: StatefulSet
@@ -38,6 +41,12 @@ spec:
               valueFrom: { secretKeyRef: { name: db-senhas, key: usuarios } }
             - name: PRODUTOS_DB_PASSWORD
               valueFrom: { secretKeyRef: { name: db-senhas, key: produtos } }
+            - name: PEDIDOS_DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: db-senhas, key: pedidos } }
+            - name: ESTOQUE_DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: db-senhas, key: estoque } }
+            - name: PAGAMENTOS_DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: db-senhas, key: pagamentos } }
           readinessProbe:
             exec:
               command: ["pg_isready", "-U", "postgres", "-d", "districommerce"]
@@ -47,7 +56,7 @@ spec:
             - { name: init, mountPath: /docker-entrypoint-initdb.d }
       volumes:
         - name: init
-          configMap: { name: postgres-init }  # criado pelo scripts/k8s-deploy.sh a partir de infra/postgres/init.sh
+          configMap: { name: postgres-init }
   volumeClaimTemplates:
     - metadata:
         name: dados

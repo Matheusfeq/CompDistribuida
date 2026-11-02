@@ -1,0 +1,987 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DistriCommerce — Apresentação Semanas 3 e 4 (≤ 15 min)</title>
+  <style>
+    :root {
+      --black: #000000;
+      --navy: #14213d;
+      --navy-light: #1e315a;
+      --amber: #fca311;
+      --amber-soft: #fff4df;
+      --platinum: #e5e5e5;
+      --white: #ffffff;
+      --muted: #525866;
+      --success-bg: #e7f6ed;
+      --success-fg: #0b6b3a;
+      --danger-bg: #fdecec;
+      --danger-fg: #b42318;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--platinum);
+      color: var(--black);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header.topbar {
+      background: var(--navy);
+      color: var(--white);
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      border-bottom: 3px solid var(--amber);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 18px;
+    }
+
+    .brand-badge {
+      width: 32px;
+      height: 32px;
+      border-radius: 6px;
+      background: var(--amber);
+      color: var(--black);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 13px;
+    }
+
+    .brand span { color: var(--amber); }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .timer-pill {
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .timer-pill strong { color: var(--amber); font-size: 15px; }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 7px 13px;
+      transition: all 0.15s ease;
+    }
+
+    .btn-amber { background: var(--amber); color: var(--black); }
+    .btn-amber:hover { filter: brightness(0.93); }
+    .btn-ghost { background: rgba(255,255,255,0.12); color: var(--white); }
+    .btn-ghost:hover { background: rgba(255,255,255,0.22); }
+    .btn-navy { background: var(--navy); color: var(--white); }
+    .btn-navy:hover { background: var(--black); }
+    .btn-outline { background: var(--white); color: var(--navy); border-color: #c8ccd4; }
+    .btn-outline:hover { background: #f5f6f8; }
+    .btn-outline.active { background: var(--navy); color: var(--white); border-color: var(--navy); }
+
+    main.stage {
+      flex: 1;
+      max-width: 1200px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .slide-card {
+      background: var(--white);
+      border-radius: 12px;
+      border: 1px solid #d4d7dd;
+      box-shadow: 0 4px 18px rgba(20, 33, 61, 0.07);
+      padding: 32px 36px;
+      flex: 1;
+      display: none;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 22px;
+    }
+
+    .slide-card.active { display: flex; }
+
+    .slide-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid var(--platinum);
+      padding-bottom: 14px;
+    }
+
+    .kicker {
+      display: inline-block;
+      background: var(--amber-soft);
+      color: var(--navy);
+      border: 1px solid rgba(252, 163, 17, 0.45);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .time-badge {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      background: #f3f4f6;
+      padding: 4px 10px;
+      border-radius: 4px;
+    }
+
+    h1 { font-size: 32px; color: var(--navy); line-height: 1.2; margin-top: 8px; }
+    h2 { font-size: 25px; color: var(--navy); line-height: 1.25; margin-top: 6px; }
+    h3 { font-size: 16px; color: var(--navy); margin-bottom: 8px; }
+    p.lead { font-size: 16px; color: var(--muted); line-height: 1.55; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+
+    .box {
+      border: 1px solid var(--platinum);
+      border-radius: 8px;
+      padding: 16px;
+      background: #fafbfc;
+    }
+
+    .box-navy {
+      background: var(--navy);
+      color: var(--white);
+      border-radius: 8px;
+      padding: 18px;
+    }
+
+    .box-navy h3 { color: var(--amber); }
+
+    ul.clean { list-style: none; display: flex; flex-direction: column; gap: 9px; font-size: 14px; line-height: 1.45; }
+    ul.clean li { padding-left: 16px; position: relative; }
+    ul.clean li::before {
+      content: "•";
+      color: var(--amber);
+      font-weight: 900;
+      position: absolute;
+      left: 0;
+    }
+
+    pre.code {
+      background: #0d1526;
+      color: #f8fafc;
+      padding: 14px 16px;
+      border-radius: 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12.5px;
+      line-height: 1.5;
+      overflow-x: auto;
+      border-left: 4px solid var(--amber);
+    }
+
+    table.spec {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+    }
+
+    table.spec th, table.spec td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--platinum);
+    }
+
+    table.spec th {
+      background: var(--navy);
+      color: var(--white);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .pill-ok { background: var(--success-bg); color: var(--success-fg); }
+    .pill-err { background: var(--danger-bg); color: var(--danger-fg); }
+    .pill-warn { background: var(--amber-soft); color: var(--navy); }
+    .pill-navy { background: var(--navy); color: var(--white); }
+
+    .step-list { display: flex; flex-direction: column; gap: 8px; }
+    .step-btn {
+      text-align: left;
+      padding: 10px 12px;
+      border-radius: 7px;
+      border: 1px solid var(--platinum);
+      background: var(--white);
+      color: var(--black);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .step-btn.active {
+      border-color: var(--navy);
+      background: var(--amber-soft);
+    }
+
+    .notes-panel {
+      background: var(--navy);
+      color: var(--white);
+      border-radius: 10px;
+      padding: 14px 18px;
+      font-size: 13.5px;
+      line-height: 1.5;
+      display: none;
+    }
+    .notes-panel.open { display: block; }
+    .notes-panel strong { color: var(--amber); }
+
+    footer.deck-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .progress-track {
+      height: 5px;
+      background: #cfd4dc;
+      border-radius: 99px;
+      overflow: hidden;
+      flex: 1;
+      max-width: 340px;
+      margin: 0 16px;
+    }
+    .progress-bar {
+      height: 100%;
+      background: var(--navy);
+      transition: width 0.2s ease;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-badge">DC</span>
+      <div>Distri<span>Commerce</span> — Semanas 3 e 4</div>
+    </div>
+
+    <div class="controls">
+      <div class="timer-pill">
+        <span>Cronômetro (15m):</span>
+        <strong id="timerDisplay">15:00</strong>
+        <button class="btn-amber" id="timerToggle" type="button">Iniciar</button>
+        <button class="btn-ghost" id="timerReset" type="button">Reset</button>
+      </div>
+      <button class="btn-ghost" id="notesToggle" type="button">Notas (N)</button>
+      <button class="btn-ghost" id="fullscreenBtn" type="button">Tela cheia (F)</button>
+      <button class="btn-ghost" id="prevBtn" type="button">← Anterior</button>
+      <button class="btn-amber" id="nextBtn" type="button">Próximo →</button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <!-- SLIDE 1: CAPA -->
+    <section class="slide-card active" data-notes="Cumprimente a turma e apresente o escopo: saímos de 2 serviços na Fase 1 para 6 microsserviços com API Gateway, Catálogo Varejo/Atacado, Frontend modular e Saga Coreografada via Apache Kafka.">
+      <div>
+        <div class="slide-meta">
+          <span class="kicker">Sistemas Distribuídos • Semanas 3 e 4</span>
+          <span class="time-badge">00:00 – 01:00 (1 min)</span>
+        </div>
+        <h1>API Gateway, Catálogo Varejo/Atacado, Frontend &amp; Saga Coreografada com Kafka</h1>
+        <p class="lead" style="margin-top: 10px;">
+          Evolução do e-commerce distribuído <strong>DistriCommerce</strong> com isolamento estrito de dados por serviço e comunicação assíncrona orientada a eventos JSON.
+        </p>
+      </div>
+
+      <div class="grid-3">
+        <div class="box">
+          <h3>Borda &amp; Segurança</h3>
+          <p style="font-size: 13.5px; color: var(--muted);">
+            <strong>API Gateway (:8080)</strong> com Spring Cloud Gateway, CORS centralizado e validação JWT assimétrico <strong>RS256</strong>.
+          </p>
+        </div>
+        <div class="box">
+          <h3>Domínio Varejo &amp; Atacado</h3>
+          <p style="font-size: 13.5px; color: var(--muted);">
+            Catálogo com modalidades <code>1 = VAREJO</code> e <code>2 = ATACADO</code> acionadas automaticamente por <code>qt_atacado</code>.
+          </p>
+        </div>
+        <div class="box">
+          <h3>Mensageria Apache Kafka</h3>
+          <p style="font-size: 13.5px; color: var(--muted);">
+            Saga coreografada entre <strong>Pedidos</strong>, <strong>Estoque</strong> e <strong>Pagamentos</strong> em modo KRaft (sem ZooKeeper).
+          </p>
+        </div>
+      </div>
+
+      <div class="box-navy" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+        <div style="font-size: 13.5px;">
+          <strong>9 Contêineres em Execução:</strong> Postgres (5 schemas isolados) • Kafka KRaft • Usuários • Produtos • Pedidos • Estoque • Pagamentos • API Gateway • Frontend
+        </div>
+        <span class="pill pill-warn">Roteiro ≤ 15 min</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 2: ARQUITETURA E ISOLAMENTO -->
+    <section class="slide-card" data-notes="Destaque dois pontos-chave de Sistemas Distribuídos: (1) cada serviço tem seu próprio usuário e schema no PostgreSQL, sem FK entre schemas; (2) apenas Usuários tem a chave privada RSA para emitir JWT, todos os outros validam localmente com a chave pública.">
+      <div>
+        <div class="slide-meta">
+          <span class="kicker">1. Arquitetura &amp; API Gateway</span>
+          <span class="time-badge">01:00 – 02:30 (1m30s)</span>
+        </div>
+        <h2>Topologia dos Serviços e Isolamento de Dados</h2>
+      </div>
+
+      <div class="grid-2">
+        <div class="box">
+          <h3>Roteamento na Borda (API Gateway :8080)</h3>
+          <ul class="clean">
+            <li><code>/auth/**</code> e <code>/usuarios/**</code> → <strong>Usuários (:8081)</strong> — schema <code>usuarios</code></li>
+            <li><code>/produtos/**</code> e <code>/categorias/**</code> → <strong>Produtos (:8082)</strong> — schema <code>catalogo</code></li>
+            <li><code>/pedidos/**</code> e <code>/admin/pedidos/**</code> → <strong>Pedidos (:8083)</strong> — schema <code>pedidos</code></li>
+            <li><code>/estoque/**</code> → <strong>Estoque (:8084)</strong> — schema <code>estoque</code></li>
+            <li><code>/pagamentos/**</code> → <strong>Pagamentos (:8085)</strong> — schema <code>pagamentos</code></li>
+          </ul>
+        </div>
+
+        <div class="box">
+          <h3>Decisões de Desacoplamento</h3>
+          <ul class="clean">
+            <li><strong>Um usuário de banco por serviço:</strong> <code>pedidos_svc</code> não enxerga tabelas de <code>estoque</code> ou <code>catalogo</code> (zero FKs cruzadas).</li>
+            <li><strong>JWT RS256 Stateless:</strong> <code>usuarios</code> assina com <code>jwt-private.pem</code>; Gateway e serviços validam assinatura e papel (<code>CLIENTE</code> / <code>ADMIN</code>) apenas com <code>jwt-public.pem</code>.</li>
+            <li><strong>Única chamada REST síncrona interna:</strong> <code>Pedidos → GET /produtos/{id}</code> no instante do checkout para capturar preço vigente e gravar snapshot.</li>
+          </ul>
+        </div>
+      </div>
+
+      <pre class="code">[Frontend :3000] ──HTTP/JWT──▶ [API Gateway :8080] ──▶ [Usuários | Produtos | Pedidos | Estoque | Pagamentos]
+                                                                               │         ▲          ▲
+                                                                               ▼         ▼          ▼
+                                                                        [ Apache Kafka :9092 (3 tópicos JSON) ]</pre>
+    </section>
+
+    <!-- SLIDE 3: CATÁLOGO VAREJO/ATACADO & FRONTEND -->
+    <section class="slide-card" data-notes="Explique o ADR 0001: em vez de criar um microsserviço separado só para ler preço a cada listagem, mantivemos catalogo_precos dentro de Produtos (alta coesão e zero N+1 HTTP). Mostre também a organização por features do Frontend.">
+      <div>
+        <div class="slide-meta">
+          <span class="kicker">2. Catálogo de Preços &amp; Frontend</span>
+          <span class="time-badge">02:30 – 04:30 (2 min)</span>
+        </div>
+        <h2>Precificação Varejo/Atacado e Arquitetura do Frontend</h2>
+      </div>
+
+      <div class="grid-2">
+        <div class="box">
+          <h3>Modelo do Catálogo (ADR 0001)</h3>
+          <ul class="clean">
+            <li>Tabela <code>catalogo.produtos</code> possui <code>qt_atacado</code> (<code>&gt;= 2</code> ou <code>NULL</code>) e <code>imagem_url</code> vinda do banco.</li>
+            <li>Tabela <code>catalogo.catalogo_precos (produto_id, tipo, preco)</code>:
+              <br/><span class="pill pill-navy">1 = VAREJO</span> &nbsp; <span class="pill pill-warn">2 = ATACADO</span>
+            </li>
+            <li><strong>Regra no Pedido:</strong> se <code>quantidade &gt;= qt_atacado</code>, aplica o preço <code>tipo = 2</code> a todas as unidades do item e salva <code>tipo_preco</code> + <code>preco_unitario</code> em <code>pedido_itens</code>.</li>
+          </ul>
+        </div>
+
+        <div class="box">
+          <h3>Frontend Modular (React + Vite + Tailwind)</h3>
+          <ul class="clean">
+            <li>Organizado por <strong>features</strong> (<code>catalog</code>, <code>checkout</code>, <code>orders</code>, <code>account</code>, <code>admin</code>) + camada <code>shared/</code>.</li>
+            <li><strong>Fronteiras impostas por ESLint:</strong> uma feature é proibida de importar outra ou chamar <code>fetch</code> fora de <code>httpClient.ts</code>.</li>
+            <li><strong>Code-splitting por rota (<code>React.lazy</code>)</strong> + verificação automática de <strong>orçamento Brotli</strong> no build Docker.</li>
+          </ul>
+        </div>
+      </div>
+
+      <pre class="code">// Exemplo retornado por GET /produtos (Notebook Pro 14)
+{
+  "id": "22222222-0000-0000-0000-000000000001",
+  "nome": "Notebook Pro 14",
+  "qtAtacado": 5,
+  "precos": [ { "tipo": 1, "preco": 1899.90 }, { "tipo": 2, "preco": 1699.90 } ]
+}</pre>
+    </section>
+
+    <!-- SLIDE 4: TOPOLOGIA KAFKA E ENVELOPE JSON -->
+    <section class="slide-card" data-notes="Explique por que a chave da mensagem no Kafka é o pedido_id: garante que todos os eventos daquele pedido caiam na mesma partição, preservando a ordem causal dos eventos.">
+      <div>
+        <div class="slide-meta">
+          <span class="kicker">3. Mensageria Apache Kafka</span>
+          <span class="time-badge">04:30 – 06:30 (2 min)</span>
+        </div>
+        <h2>Tópicos, Particionamento e Envelope JSON da Saga</h2>
+      </div>
+
+      <table class="spec">
+        <thead>
+          <tr>
+            <th>Tópico (3 partições)</th>
+            <th>Produtor</th>
+            <th>Eventos Publicados</th>
+            <th>Consumer Groups</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>pedidos-events</code></td>
+            <td>Pedidos</td>
+            <td><code>PedidoCriado</code>, <code>PedidoCancelado</code>, <code>PedidoEnviado</code>, <code>PedidoEntregue</code></td>
+            <td><code>estoque-group</code>, <code>pagamentos-group</code></td>
+          </tr>
+          <tr>
+            <td><code>estoque-events</code></td>
+            <td>Estoque</td>
+            <td><code>EstoqueReservado</code>, <code>EstoqueIndisponivel</code>, <code>EstoqueConfirmado</code></td>
+            <td><code>pagamentos-group</code>, <code>pedidos-group</code></td>
+          </tr>
+          <tr>
+            <td><code>pagamentos-events</code></td>
+            <td>Pagamentos</td>
+            <td><code>PagamentoAprovado</code>, <code>PagamentoFalhou</code>, <code>PagamentoReembolsado</code></td>
+            <td><code>estoque-group</code>, <code>pedidos-group</code></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="grid-2">
+        <div class="box">
+          <h3>Regras de Ouro da Coreografia (ADR 0002)</h3>
+          <ul class="clean">
+            <li><strong>Partition Key = <code>pedido_id</code>:</strong> ordenação garantida por pedido dentro da partição.</li>
+            <li><strong><code>PAGO</code> só após o Estoque confirmar:</strong> evita aprovar pedido cuja reserva tenha expirado.</li>
+            <li><strong><code>PedidoCancelado</code> é o único gatilho de compensação:</strong> Estoque libera reserva e Pagamentos estorna se necessário.</li>
+          </ul>
+        </div>
+        <pre class="code">{
+  "event_id": "31a9c0e4-8b12-4c90-9f1a-02c81a77e101",
+  "tipo": "PedidoCriado",
+  "versao": 1,
+  "ocorrido_em": "2026-11-02T02:11:04.112Z",
+  "pedido_id": "9f48e210-3c91-4a7b-b812-0c5e91a4d702",
+  "payload": { ... }
+}</pre>
+      </div>
+    </section>
+
+    <!-- SLIDE 5: SIMULADOR INTERATIVO DOS 4 CASOS DE USO KAFKA -->
+    <section class="slide-card" data-notes="Este é o slide principal da demonstração (6 minutos). Alterne entre os Casos 1, 2, 3 e 4 e clique em cada etapa para mostrar o tópico, quem produz, quem consome, a mudança no banco e o JSON exato trafegado no Kafka!">
+      <div>
+        <div class="slide-meta">
+          <span class="kicker">4. Casos de Uso &amp; Corpo das Mensagens Kafka</span>
+          <span class="time-badge">06:30 – 12:30 (6 min)</span>
+        </div>
+        <h2>Inspeção Passo a Passo dos Eventos da Saga</h2>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:12px;" id="caseTabs"></div>
+      </div>
+
+      <div class="grid-2" style="align-items: start;">
+        <div class="box">
+          <h3 id="caseTitle">Caso 1</h3>
+          <p id="caseSummary" style="font-size: 13px; color: var(--muted); margin-bottom: 12px;"></p>
+          <div class="step-list" id="stepList"></div>
+        </div>
+
+        <div>
+          <div class="box-navy" style="margin-bottom: 10px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+              <span id="hopRoute" style="font-size:13px; font-weight:700;"></span>
+              <span class="pill pill-warn" id="hopTopic"></span>
+            </div>
+            <p id="hopEffect" style="font-size:13px; margin-top:8px; color:#e2e8f0;"></p>
+          </div>
+          <pre class="code" id="jsonViewer"></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 6: FECHAMENTO & PRÓXIMA ENTREGA -->
+    <section class="slide-card" data-notes="Feche mostrando maturidade arquitetural: o que já está blindado por SQL atômico hoje e o que foi deliberadamente reservado para a entrega de Tolerância a Falhas (Outbox, eventos_processados e Resilience4j).">
+      <div>
+        <div class="slide-meta">
+          <span class="kicker">5. Garantias Atuais &amp; Próximos Passos</span>
+          <span class="time-badge">12:30 – 14:00 (1m30s)</span>
+        </div>
+        <h2>Consistência, Proteções contra Concorrência e Roadmap</h2>
+      </div>
+
+      <div class="grid-2">
+        <div class="box">
+          <h3>Já Implementado nas Semanas 3 e 4</h3>
+          <ul class="clean">
+            <li><strong>Anti-overselling atômico:</strong> <code>UPDATE estoque.itens SET disponivel = disponivel - :qtd WHERE produto_id = :id AND disponivel &gt;= :qtd</code> + <code>CHECK (disponivel &gt;= 0)</code>.</li>
+            <li><strong>Transição condicional de reserva:</strong> evita corrida entre job de expiração (TTL 15 min) e confirmação de pagamento.</li>
+            <li><strong>Tabela <code>cancelamentos_recebidos</code> em Pagamentos:</strong> impede cobrar pedido cujo <code>PedidoCancelado</code> chegou antes de <code>EstoqueReservado</code>.</li>
+            <li><strong>Contas seedadas para demo rápida:</strong> <code>cliente@districommerce.com</code> (com endereço) e <code>admin@districommerce.com</code>.</li>
+          </ul>
+        </div>
+
+        <div class="box">
+          <h3>Próxima Entrega (Tolerância a Falhas &amp; Escala)</h3>
+          <ul class="clean">
+            <li><strong>Transactional Outbox:</strong> gravar entidade + evento na mesma transação local antes de publicar no Kafka.</li>
+            <li><strong>Idempotência com <code>eventos_processados</code>:</strong> descartar entregas duplicadas (<em>at-least-once</em>) pelo <code>event_id</code>.</li>
+            <li><strong>Resilience4j:</strong> Circuit Breaker, Timeout e Retry na leitura <code>Pedidos → Produtos</code>.</li>
+            <li><strong>Observabilidade:</strong> métricas Prometheus/Grafana e testes de carga validando a Saga sob estresse.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="box-navy" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <span style="font-size:14px;"><strong>Demonstração ao vivo pronta:</strong> Frontend em <code>http://localhost:3000</code> • API Gateway em <code>http://localhost:8080</code></span>
+        <span class="pill pill-ok">Obrigado! Perguntas?</span>
+      </div>
+    </section>
+
+    <div class="notes-panel" id="notesPanel"></div>
+
+    <footer class="deck-footer">
+      <span id="slideCounter">Slide 1 de 6</span>
+      <div class="progress-track"><div class="progress-bar" id="progressBar" style="width: 16.6%;"></div></div>
+      <span>Atalhos: <strong>← / →</strong> navegar • <strong>N</strong> notas • <strong>F</strong> tela cheia</span>
+    </footer>
+  </main>
+
+  <script>
+    const CASES = [
+      {
+        label: "Caso 1: Caminho Feliz (Atacado)",
+        title: "Caso 1 — Compra no Atacado Aprovada (PENDENTE → PAGO)",
+        summary: "Cliente compra 5 unidades do Notebook Pro 14 (qt_atacado = 5 → tipo_preco = 2). Reserva, cobrança e confirmação completam a Saga.",
+        steps: [
+          {
+            name: "1. PedidoCriado",
+            topic: "pedidos-events",
+            route: "Pedidos (:8083) ──▶ Estoque (:8084)",
+            effect: "Pedidos aplica preço de ATACADO (R$ 1.699,90), soma frete (R$ 40,00), grava status PENDENTE e publica PedidoCriado.",
+            json: {
+              event_id: "31a9c0e4-8b12-4c90-9f1a-02c81a77e101",
+              tipo: "PedidoCriado",
+              versao: 1,
+              ocorrido_em: "2026-11-02T02:11:04.112Z",
+              pedido_id: "9f48e210-3c91-4a7b-b812-0c5e91a4d702",
+              payload: {
+                usuario_id: "02614899-4224-4905-a049-1f6817d7ab04",
+                valor_total: 8539.50,
+                frete_valor: 40.00,
+                itens: [
+                  {
+                    produto_id: "22222222-0000-0000-0000-000000000001",
+                    quantidade: 5,
+                    tipo_preco: 2,
+                    preco_unitario: 1699.90
+                  }
+                ]
+              }
+            }
+          },
+          {
+            name: "2. EstoqueReservado",
+            topic: "estoque-events",
+            route: "Estoque (:8084) ──▶ Pagamentos (:8085)",
+            effect: "Estoque decrementa 5 un. atomicamente no banco, cria reserva RESERVADO (TTL 15 min) e aciona Pagamentos.",
+            json: {
+              event_id: "58b2d1f0-4a19-4e82-8d15-19b4a0c32e10",
+              tipo: "EstoqueReservado",
+              versao: 1,
+              ocorrido_em: "2026-11-02T02:11:04.145Z",
+              pedido_id: "9f48e210-3c91-4a7b-b812-0c5e91a4d702",
+              payload: {
+                valor_total: 8539.50,
+                reserva_expira_em: "2026-11-02T02:26:04.140Z"
+              }
+            }
+          },
+          {
+            name: "3. PagamentoAprovado",
+            topic: "pagamentos-events",
+            route: "Pagamentos (:8085) ──▶ Estoque (:8084)",
+            effect: "Pagamentos grava transação APROVADO no gateway mock e notifica o Estoque para efetivar a reserva.",
+            json: {
+              event_id: "74e0a912-90c4-4b11-a7e3-55d81e09c441",
+              tipo: "PagamentoAprovado",
+              versao: 1,
+              ocorrido_em: "2026-11-02T02:11:04.178Z",
+              pedido_id: "9f48e210-3c91-4a7b-b812-0c5e91a4d702",
+              payload: {
+                transacao_id: "4e81b7c0-12fa-4d09-9a21-88c1b02f1900",
+                valor: 8539.50
+              }
+            }
+          },
+          {
+            name: "4. EstoqueConfirmado",
+            topic: "estoque-events",
+            route: "Estoque (:8084) ──▶ Pedidos (:8083)",
+            effect: "Estoque muda reserva de RESERVADO para CONFIRMADO; Pedidos recebe EstoqueConfirmado e marca o pedido como PAGO.",
+            json: {
+              event_id: "91c4f823-3d02-4f88-9c42-77a1d05e8320",
+              tipo: "EstoqueConfirmado",
+              versao: 1,
+              ocorrido_em: "2026-11-02T02:11:04.205Z",
+              pedido_id: "9f48e210-3c91-4a7b-b812-0c5e91a4d702",
+              payload: {}
+            }
+          }
+        ]
+      },
+      {
+        label: "Caso 2: Pagamento Recusado",
+        title: "Caso 2 — Falha no Pagamento e Compensação da Reserva",
+        summary: "Gateway mock configurado para recusar. O estoque reservado na etapa 2 é devolvido automaticamente ao saldo após PedidoCancelado.",
+        steps: [
+          {
+            name: "1. PedidoCriado & EstoqueReservado",
+            topic: "estoque-events",
+            route: "Pedidos ──▶ Estoque ──▶ Pagamentos",
+            effect: "Estoque reserva 1 unidade (-1 no saldo disponível) e envia EstoqueReservado para Pagamentos.",
+            json: {
+              event_id: "12f4a801-6c22-4a90-8e11-34c91b22a100",
+              tipo: "EstoqueReservado",
+              versao: 1,
+              ocorrido_em: "2026-11-02T02:13:20.060Z",
+              pedido_id: "c2019b44-7e10-4d21-9a88-11f02c49b310",
+              payload: {
+                valor_total: 239.90,
+                reserva_expira_em: "2026-11-02T02:28:20.055Z"
+              }
+            }
+          },
+          {
+            name: "2. PagamentoFalhou",
+            topic: "pagamentos-events",
+            route: "Pagamentos (:8085) ──▶ Pedidos (:8083)",
+            effect: "Pagamentos registra transação RECUSADO e publica PagamentoFalhou.",
+            json: {
+              event_id: "a72d109c-5b31-4f02-9d44-91e02a18f700",
+              tipo: "PagamentoFalhou",
+              versao: 1,
+              ocorrido_em: "2026-11-02T02:13:20.090Z",
+              pedido_id: "c2019b44-7e10-4d21-9a88-11f02c49b310",
+              payload: {
+                transacao_id: "7d19a4f3-88c1-4e20-b123-09a4d12c8801",
+                motivo: "PAGAMENTO_RECUSADO_PELO_GATEWAY"
+              }
+            }
+          },
+          {
+            name: "3. PedidoCancelado (Compensação)",
+            topic: "pedidos-events",
+            route: "Pedidos (:8083) ──▶ Estoque (:8084) & Pagamentos",
+            effect: "Pedidos muda para CANCELADO e publica PedidoCancelado. Estoque marca reserva LIBERADO e devolve +1 ao saldo disponível!",
+            json: {
+              event_id: "b83e210d-19a4-4c77-8f02-62b19c40e512",
+              tipo: "PedidoCancelado",
+              versao: 1,
+              ocorrido_em: "2026-11-02T02:13:20.118Z",
+              pedido_id: "c2019b44-7e10-4d21-9a88-11f02c49b310",
+              payload: {
+                motivo: "PAGAMENTO_FALHOU",
+                cancelado_em: "2026-11-02T02:13:20.117Z"
+              }
+            }
+          }
+        ]
+      },
+      {
+        label: "Caso 3: Sem Estoque",
+        title: "Caso 3 — Estoque Insuficiente (Pré-Pagamento, sem cobrança)",
+        summary: "Saldo do produto está em 0. Estoque rejeita atomicamente na primeira etapa e Pagamentos jamais chega a cobrar o cliente.",
+        steps: [
+          {
+            name: "1. PedidoCriado",
+            topic: "pedidos-events",
+            route: "Pedidos (:8083) ──▶ Estoque (:8084)",
+            effect: "Pedidos cria o pedido PENDENTE (não acessa banco do Estoque) e emite PedidoCriado.",
+            json: {
+              event_id: "c019a332-4d11-4b29-9e01-12a88f30c111",
+              tipo: "PedidoCriado",
+              versao: 1,
+              ocorrido_em: "2026-11-02T02:15:42.270Z",
+              pedido_id: "f0912a87-2b18-4c99-8a31-44d01e92a600",
+              payload: {
+                usuario_id: "02614899-4224-4905-a049-1f6817d7ab04",
+                valor_total: 2539.90,
+                frete_valor: 40.00,
+                itens: [
+                  {
+                    produto_id: "22222222-0000-0000-0000-000000000002",
+                    quantidade: 1,
+                    tipo_preco: 1,
+                    preco_unitario: 2499.90
+                  }
+                ]
+              }
+            }
+          },
+          {
+            name: "2. EstoqueIndisponivel",
+            topic: "estoque-events",
+            route: "Estoque (:8084) ──▶ Pedidos (:8083)",
+            effect: "UPDATE ... WHERE disponivel >= 1 retorna 0 linhas; Estoque faz rollback local e publica EstoqueIndisponivel (PRE_PAGAMENTO).",
+            json: {
+              event_id: "e41f882a-7c90-4a12-8b55-89c12d04e990",
+              tipo: "EstoqueIndisponivel",
+              versao: 1,
+              ocorrido_em: "2026-11-02T02:15:42.301Z",
+              pedido_id: "f0912a87-2b18-4c99-8a31-44d01e92a600",
+              payload: {
+                momento: "PRE_PAGAMENTO",
+                itens: [
+                  {
+                    produto_id: "22222222-0000-0000-0000-000000000002",
+                    solicitado: 1,
+                    disponivel: 0
+                  }
+                ]
+              }
+            }
+          },
+          {
+            name: "3. PedidoCancelado",
+            topic: "pedidos-events",
+            route: "Pedidos (:8083) ──▶ Pagamentos (:8085)",
+            effect: "Pedidos marca CANCELADO (ESTOQUE_INDISPONIVEL). Pagamentos anota em cancelamentos_recebidos e não realiza cobrança.",
+            json: {
+              event_id: "f902b441-1d20-4e88-9c10-33e01a77b210",
+              tipo: "PedidoCancelado",
+              versao: 1,
+              ocorrido_em: "2026-11-02T02:15:42.325Z",
+              pedido_id: "f0912a87-2b18-4c99-8a31-44d01e92a600",
+              payload: {
+                motivo: "ESTOQUE_INDISPONIVEL",
+                cancelado_em: "2026-11-02T02:15:42.324Z"
+              }
+            }
+          }
+        ]
+      },
+      {
+        label: "Caso 4: Expedição & Estorno",
+        title: "Caso 4 — Expedição/Entrega Admin e Estorno Pós-Pagamento",
+        summary: "Admin despacha e confirma entrega de pedidos PAGO, além da compensação PagamentoReembolsado caso uma reserva expire antes da confirmação.",
+        steps: [
+          {
+            name: "1. PedidoEnviado (Admin)",
+            topic: "pedidos-events",
+            route: "Admin POST /admin/pedidos/{id}/envio ──▶ Kafka",
+            effect: "Valida que o pedido está PAGO, grava codigo_rastreio e muda status para ENVIADO.",
+            json: {
+              event_id: "19d0c411-8a21-4d09-9e33-71b02c44a109",
+              tipo: "PedidoEnviado",
+              versao: 1,
+              ocorrido_em: "2026-11-02T02:17:10.000Z",
+              pedido_id: "9f48e210-3c91-4a7b-b812-0c5e91a4d702",
+              payload: {
+                codigo_rastreio: "BR987654321CE",
+                enviado_em: "2026-11-02T02:17:10.000Z"
+              }
+            }
+          },
+          {
+            name: "2. PedidoEntregue (Admin)",
+            topic: "pedidos-events",
+            route: "Admin POST /admin/pedidos/{id}/entrega ──▶ Kafka",
+            effect: "Valida status ENVIADO, grava entregue_em e conclui ciclo de vida como ENTREGUE.",
+            json: {
+              event_id: "28e1d522-9b32-4e10-8f44-82c13d55b210",
+              tipo: "PedidoEntregue",
+              versao: 1,
+              ocorrido_em: "2026-11-02T02:17:45.000Z",
+              pedido_id: "9f48e210-3c91-4a7b-b812-0c5e91a4d702",
+              payload: {
+                entregue_em: "2026-11-02T02:17:45.000Z"
+              }
+            }
+          },
+          {
+            name: "3. PagamentoReembolsado (Borda)",
+            topic: "pagamentos-events",
+            route: "Pagamentos (:8085) ──▶ Pedidos (:8083)",
+            effect: "Se reserva expirou e falhou na re-reserva (POS_PAGAMENTO), PedidoCancelado aciona estorno APROVADO -> REEMBOLSADO.",
+            json: {
+              event_id: "66a1e309-3c44-4a19-9d01-55f02e88c301",
+              tipo: "PagamentoReembolsado",
+              versao: 1,
+              ocorrido_em: "2026-11-02T02:28:00.000Z",
+              pedido_id: "9f48e210-3c91-4a7b-b812-0c5e91a4d702",
+              payload: {
+                transacao_id: "4e81b7c0-12fa-4d09-9a21-88c1b02f1900",
+                valor: 8539.50,
+                reembolsado_em: "2026-11-02T02:28:00.000Z"
+              }
+            }
+          }
+        ]
+      }
+    ];
+
+    const slides = Array.from(document.querySelectorAll('.slide-card'));
+    let currentSlide = 0;
+    let currentCase = 0;
+    let currentStep = 0;
+
+    const slideCounter = document.getElementById('slideCounter');
+    const progressBar = document.getElementById('progressBar');
+    const notesPanel = document.getElementById('notesPanel');
+
+    function renderSlide() {
+      slides.forEach((s, idx) => s.classList.toggle('active', idx === currentSlide));
+      slideCounter.textContent = `Slide ${currentSlide + 1} de ${slides.length}`;
+      progressBar.style.width = `${((currentSlide + 1) / slides.length) * 100}%`;
+      notesPanel.innerHTML = `<strong>Nota do apresentador:</strong> ${slides[currentSlide].dataset.notes || ''}`;
+    }
+
+    function renderCaseSimulator() {
+      const tabsEl = document.getElementById('caseTabs');
+      tabsEl.innerHTML = '';
+      CASES.forEach((c, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `btn-outline ${idx === currentCase ? 'active' : ''}`;
+        btn.textContent = c.label;
+        btn.onclick = () => {
+          currentCase = idx;
+          currentStep = 0;
+          renderCaseSimulator();
+        };
+        tabsEl.appendChild(btn);
+      });
+
+      const activeCase = CASES[currentCase];
+      document.getElementById('caseTitle').textContent = activeCase.title;
+      document.getElementById('caseSummary').textContent = activeCase.summary;
+
+      const stepList = document.getElementById('stepList');
+      stepList.innerHTML = '';
+      activeCase.steps.forEach((st, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `step-btn ${idx === currentStep ? 'active' : ''}`;
+        btn.innerHTML = `<span>${st.name}</span><span class="pill pill-navy">${st.topic}</span>`;
+        btn.onclick = () => {
+          currentStep = idx;
+          renderCaseSimulator();
+        };
+        stepList.appendChild(btn);
+      });
+
+      const step = activeCase.steps[currentStep];
+      document.getElementById('hopRoute').textContent = step.route;
+      document.getElementById('hopTopic').textContent = `Tópico: ${step.topic}`;
+      document.getElementById('hopEffect').textContent = step.effect;
+      document.getElementById('jsonViewer').textContent = JSON.stringify(step.json, null, 2);
+    }
+
+    document.getElementById('prevBtn').onclick = () => {
+      if (currentSlide > 0) { currentSlide--; renderSlide(); }
+    };
+    document.getElementById('nextBtn').onclick = () => {
+      if (currentSlide < slides.length - 1) { currentSlide++; renderSlide(); }
+    };
+    document.getElementById('notesToggle').onclick = () => {
+      notesPanel.classList.toggle('open');
+    };
+    document.getElementById('fullscreenBtn').onclick = () => {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen();
+      } else {
+        document.exitFullscreen();
+      }
+    };
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === ' ') {
+        e.preventDefault();
+        if (currentSlide < slides.length - 1) { currentSlide++; renderSlide(); }
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        if (currentSlide > 0) { currentSlide--; renderSlide(); }
+      } else if (e.key.toLowerCase() === 'n') {
+        notesPanel.classList.toggle('open');
+      } else if (e.key.toLowerCase() === 'f') {
+        document.getElementById('fullscreenBtn').click();
+      }
+    });
+
+    // Cronômetro regressivo de 15 minutos
+    let remainingSec = 15 * 60;
+    let timerId = null;
+    const timerDisplay = document.getElementById('timerDisplay');
+    const timerToggle = document.getElementById('timerToggle');
+
+    function updateTimerText() {
+      const m = String(Math.floor(remainingSec / 60)).padStart(2, '0');
+      const s = String(remainingSec % 60).padStart(2, '0');
+      timerDisplay.textContent = `${m}:${s}`;
+      timerDisplay.style.color = remainingSec <= 120 ? '#ff6b6b' : '#fca311';
+    }
+
+    timerToggle.onclick = () => {
+      if (timerId) {
+        clearInterval(timerId);
+        timerId = null;
+        timerToggle.textContent = 'Retomar';
+      } else {
+        timerToggle.textContent = 'Pausar';
+        timerId = setInterval(() => {
+          if (remainingSec > 0) {
+            remainingSec--;
+            updateTimerText();
+          } else {
+            clearInterval(timerId);
+            timerId = null;
+          }
+        }, 1000);
+      }
+    };
+
+    document.getElementById('timerReset').onclick = () => {
+      if (timerId) clearInterval(timerId);
+      timerId = null;
+      remainingSec = 15 * 60;
+      timerToggle.textContent = 'Iniciar';
+      updateTimerText();
+    };
+
+    renderSlide();
+    renderCaseSimulator();
+  </script>
+</body>
+</html>

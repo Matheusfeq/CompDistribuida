@@ -25,6 +25,8 @@ spec:
             - { name: JWT_PUBLIC_KEY, value: "file:/keys/jwt-public.pem" }
             - { name: ADMIN_EMAIL, value: "admin@districommerce.com" }
             - { name: ADMIN_SENHA, value: "admin12345" }
+            - { name: CLIENTE_EMAIL, value: "cliente@districommerce.com" }
+            - { name: CLIENTE_SENHA, value: "cliente12345" }
           volumeMounts:
             - { name: chave-privada, mountPath: /keys/jwt-private.pem, subPath: jwt-private.pem, readOnly: true }
             - { name: chave-publica, mountPath: /keys/jwt-public.pem, subPath: jwt-public.pem, readOnly: true }

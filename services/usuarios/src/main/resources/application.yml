@@ -49,3 +49,9 @@ jwt:
 admin:
   email: ${ADMIN_EMAIL:}
   senha: ${ADMIN_SENHA:}
+
+# Garante/sanitiza um CLIENTE de demonstração com endereço pronto na subida (vazio = não cria)
+cliente:
+  nome: ${CLIENTE_NOME:Cliente Demonstração}
+  email: ${CLIENTE_EMAIL:}
+  senha: ${CLIENTE_SENHA:}

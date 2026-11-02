@@ -1,4 +1,4 @@
-# Ponto de entrada único enquanto o API Gateway não existe (Fase 2).
+# O Ingress encaminha todo o tráfego externo para o API Gateway (:8080).
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -9,7 +9,10 @@ spec:
   rules:
     - http:
         paths:
-          - { path: /auth, pathType: Prefix, backend: { service: { name: usuarios, port: { number: 8081 } } } }
-          - { path: /usuarios, pathType: Prefix, backend: { service: { name: usuarios, port: { number: 8081 } } } }
-          - { path: /produtos, pathType: Prefix, backend: { service: { name: produtos, port: { number: 8082 } } } }
-          - { path: /categorias, pathType: Prefix, backend: { service: { name: produtos, port: { number: 8082 } } } }
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: api-gateway
+                port:
+                  number: 8080

@@ -1,7 +1,22 @@
+# Java / Maven
 target/
 *.class
+
+# Frontend (Node / Vite)
+node_modules/
+dist/
+frontend/node_modules/
+frontend/dist/
+.vite/
+*.tsbuildinfo
+npm-debug.log*
+
+# IDEs e Sistema
 .idea/
 .vscode/
 *.iml
+.DS_Store
+
+# Chaves e diretórios auxiliares locais
 infra/keys/*.pem
 replica_primaria/

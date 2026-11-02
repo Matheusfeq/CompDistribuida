@@ -5,10 +5,10 @@ cd "$(dirname "$0")/.."
 NS=districommerce
 
 echo ">> Build das imagens e carga no minikube"
-docker build -t districommerce/usuarios:0.1 services/usuarios
-docker build -t districommerce/produtos:0.1 services/produtos
-minikube image load districommerce/usuarios:0.1
-minikube image load districommerce/produtos:0.1
+for svc in usuarios produtos pedidos estoque pagamentos api-gateway; do
+  docker build -t districommerce/$svc:0.1 services/$svc
+  minikube image load districommerce/$svc:0.1
+done
 
 echo ">> Ingress"
 minikube addons enable ingress
@@ -23,6 +23,8 @@ echo ">> Manifests"
 kubectl apply -f infra/k8s/
 
 kubectl -n $NS rollout status statefulset/postgres --timeout=180s
-kubectl -n $NS rollout status deployment/usuarios --timeout=300s
-kubectl -n $NS rollout status deployment/produtos --timeout=300s
+kubectl -n $NS rollout status deployment/kafka --timeout=180s
+for svc in usuarios produtos pedidos estoque pagamentos api-gateway; do
+  kubectl -n $NS rollout status deployment/$svc --timeout=300s
+done
 kubectl -n $NS get pods

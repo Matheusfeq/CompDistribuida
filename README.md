@@ -1,26 +1,32 @@
 # DistriCommerce
 
-E-commerce distribuído da disciplina de Sistemas Distribuídos. Fase 1: serviços de **Usuários** e **Produtos** em Java 21 + Spring Boot, PostgreSQL, Docker e Kubernetes (minikube).
+E-commerce distribuído da disciplina de Sistemas Distribuídos (Varejo & Atacado).
+- **Fase 1 (Semanas 1 e 2)**: serviços de **Usuários** e **Produtos** em Java 21 + Spring Boot, PostgreSQL, Docker e Kubernetes (minikube).
+- **Fase 2 (Semanas 3 e 4)**: evolução do **Catálogo de Preços** (`1 = VAREJO`, `2 = ATACADO` + `qt_atacado`), **API Gateway** (`:8080`), serviços da Saga coreografada via **Apache Kafka** (**Pedidos**, **Estoque**, **Pagamentos**) e **Frontend** básico em React + Vite + Tailwind (`:3000`).
 
+Documentação:
+- Glossário do domínio: [GLOSSARY.md](GLOSSARY.md)
+- ADRs: [docs/adr/](docs/adr/)
 - Requisitos: [docs/requisitos.md](docs/requisitos.md)
-- Decisões e pendências: [docs/decisoes.md](docs/decisoes.md)
+- Decisões e histórico: [docs/decisoes.md](docs/decisoes.md)
+- Roteiro e slides da apresentação (Semanas 3 e 4): [docs/apresentacao-semanas-3-e-4.md](docs/apresentacao-semanas-3-e-4.md) e [docs/apresentacao-semanas-3-e-4.html](docs/apresentacao-semanas-3-e-4.html)
 
 ## Estrutura
 
 ```
 services/
-  usuarios/   cadastro, login (JWT) e endereços      porta 8081
-  produtos/   catálogo de produtos e categorias       porta 8082
+  api-gateway/  Spring Cloud Gateway + CORS + validação JWT RS256   porta 8080
+  usuarios/     cadastro, login (JWT) e endereços                   porta 8081
+  produtos/     catálogo de produtos, categorias e preços (1/2)     porta 8082
+  pedidos/      checkout, cálculo Varejo/Atacado, frete e Saga      porta 8083
+  estoque/      saldo por produto e reservas com TTL                porta 8084
+  pagamentos/   processamento de cobrança/reembolso (gateway mock)  porta 8085
+frontend/       SPA React + Vite + Tailwind + clsx                  porta 3000
 infra/
-  postgres/init.sh   cria um usuário e um schema por serviço
+  postgres/init.sh   cria um usuário e um schema isolado por serviço
   k8s/               manifests do minikube
-  keys/              chaves do JWT (geradas, fora do git)
-scripts/
-  gerar-chaves.sh    gera o par RSA do JWT
-  k8s-deploy.sh      build + deploy no minikube
+  keys/              chaves RSA do JWT (geradas, fora do git)
 ```
-
-Cada serviço segue o mesmo formato: `controller` → `services` → `repositories`, com as entidades em `model`.
 
 ## Rodando com Docker Compose
 
@@ -31,61 +37,29 @@ Pré-requisitos: Docker Desktop e Git Bash (para o `openssl`).
 docker compose up -d --build
 ```
 
-Se a porta 8081 ou 8082 já estiver em uso na sua máquina: `USUARIOS_PORT=18081 docker compose up -d`.
-
-Um ADMIN é criado na subida: `admin@districommerce.com` / `admin12345`.
-
-Para recriar o banco do zero: `docker compose down -v`.
-
-## Rodando no minikube
+Se estiver atualizando a partir do volume da Fase 1, recrie o volume do banco para que o `init.sh` crie os novos schemas (`pedidos`, `estoque`, `pagamentos`) e aplique a migration `V3` do catálogo:
 
 ```bash
-minikube start --memory=3000
-./scripts/gerar-chaves.sh     # se ainda não gerou
-./scripts/k8s-deploy.sh
-minikube tunnel               # em outro terminal; expõe o Ingress em http://127.0.0.1
+docker compose down -v
+docker compose up -d --build
 ```
 
-Com o tunnel ativo, as rotas abaixo ficam em `http://127.0.0.1/...` (o Ingress encaminha para o serviço certo).
+- **Frontend**: `http://localhost:3000`
+- **API Gateway**: `http://localhost:8080`
+- **ADMIN inicial**: `admin@districommerce.com` / `admin12345`
+- **CLIENTE inicial**: `cliente@districommerce.com` / `cliente12345` (já com endereço padrão cadastrado)
 
-## API
+## Rotas principais (via API Gateway `:8080`)
 
 | Método | Rota | Acesso |
 |---|---|---|
-| POST | `/auth/cadastro` | público |
-| POST | `/auth/login` | público |
-| GET | `/usuarios/me` | logado |
-| GET / POST | `/usuarios/me/enderecos` | logado |
-| DELETE | `/usuarios/me/enderecos/{id}` | logado |
-| GET | `/produtos?busca=&categoriaId=&page=&size=&sort=` | público |
-| GET | `/produtos/{id}` | público |
-| POST / PUT / DELETE | `/produtos`, `/produtos/{id}` | ADMIN |
-| GET | `/categorias`, `/categorias/{id}` | público |
-| POST / PUT / DELETE | `/categorias`, `/categorias/{id}` | ADMIN |
-| GET | `/actuator/health`, `/actuator/health/liveness`, `/actuator/health/readiness` | público |
-
-### Exemplo
-
-```bash
-# cadastro e login
-curl -X POST localhost:8081/auth/cadastro -H "Content-Type: application/json" \
-  -d '{"nome":"Maria","email":"maria@teste.com","senha":"segredo123"}'
-TOKEN=$(curl -s -X POST localhost:8081/auth/login -H "Content-Type: application/json" \
-  -d '{"email":"maria@teste.com","senha":"segredo123"}' | sed 's/.*"token":"\([^"]*\)".*/\1/')
-curl localhost:8081/usuarios/me -H "Authorization: Bearer $TOKEN"
-
-# catálogo
-curl "localhost:8082/produtos?busca=smart&sort=preco,desc"
-
-# criar produto (precisa do token do ADMIN)
-ADMIN=$(curl -s -X POST localhost:8081/auth/login -H "Content-Type: application/json" \
-  -d '{"email":"admin@districommerce.com","senha":"admin12345"}' | sed 's/.*"token":"\([^"]*\)".*/\1/')
-curl -X POST localhost:8082/produtos -H "Authorization: Bearer $ADMIN" -H "Content-Type: application/json" \
-  -d '{"sku":"CAM-001","nome":"Camiseta","preco":59.90,"atributos":{"tamanho":"M","cor":"verde"}}'
-```
-
-## Como os serviços se relacionam
-
-- Cada serviço tem seu próprio schema no PostgreSQL e um usuário de banco que só enxerga esse schema.
-- Usuários assina o JWT com a **chave privada**. Produtos valida o token só com a **chave pública**, sem chamar Usuários.
-- O papel (`CLIENTE`/`ADMIN`) vai dentro do token, na claim `papel`.
+| POST | `/auth/cadastro`, `/auth/login` | público |
+| GET / POST / DELETE | `/usuarios/me`, `/usuarios/me/enderecos` | logado |
+| GET | `/produtos`, `/produtos/{id}`, `/categorias` | público |
+| POST / PUT / DELETE | `/produtos`, `/produtos/{id}`, `/categorias` | ADMIN |
+| GET | `/estoque`, `/estoque/{produtoId}` | público |
+| PUT | `/estoque/{produtoId}` | ADMIN |
+| GET | `/pedidos/frete?cep=60115000` | público |
+| POST / GET | `/pedidos`, `/pedidos/{id}` | logado |
+| GET / POST | `/admin/pedidos`, `/admin/pedidos/{id}/envio`, `/admin/pedidos/{id}/entrega` | ADMIN |
+| GET / POST | `/pagamentos/admin/mock` | ADMIN |
