@@ -1,12 +1,4 @@
-import { Endereco } from '../../../shared/model/account';
+import type { components } from '../../../shared/model/contrato';
 
-export interface FreteRegiao {
-  digito: string;
-  valor: number;
-  prazoDias: number;
-}
-
-export interface CriarPedidoInput {
-  enderecoEntrega: Omit<Endereco, 'id'>;
-  itens: { produtoId: string; quantidade: number }[];
-}
+export type FreteRegiao = components['schemas']['FreteRegiao'];
+export type CriarPedidoInput = components['schemas']['NovoPedidoEntrada'];

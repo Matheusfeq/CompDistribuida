@@ -1,4 +1,5 @@
 import { httpRequest } from '../../../shared/api/httpClient';
+import { Pedido } from '../../../shared/model/order';
 import { CriarPedidoInput, FreteRegiao } from '../model/checkoutTypes';
 
 export const checkoutApi = {
@@ -6,7 +7,7 @@ export const checkoutApi = {
     httpRequest<FreteRegiao>(`/pedidos/frete?cep=${encodeURIComponent(cep)}`, { retries: 1 }),
 
   submeterPedido: (payload: CriarPedidoInput) =>
-    httpRequest<{ id: string }>('/pedidos', {
+    httpRequest<Pedido>('/pedidos', {
       method: 'POST',
       body: payload,
       authenticated: true,

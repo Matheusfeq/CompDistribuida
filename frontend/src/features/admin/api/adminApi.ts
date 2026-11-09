@@ -1,8 +1,10 @@
 import { httpRequest } from '../../../shared/api/httpClient';
-import { ItemEstoque, Produto } from '../../../shared/model/catalog';
+import { ItemEstoque, Produto, ProdutoEntrada } from '../../../shared/model/catalog';
+import type { components } from '../../../shared/model/contrato';
 import { Pedido } from '../../../shared/model/order';
 
-export type SalvarProdutoInput = Omit<Produto, 'id'>;
+export type SalvarProdutoInput = ProdutoEntrada;
+type ConfiguracaoGatewayMock = components['schemas']['ConfiguracaoGatewayMock'];
 
 export const adminApi = {
   criarProduto: (payload: SalvarProdutoInput) =>
@@ -45,12 +47,12 @@ export const adminApi = {
     }),
 
   consultarGatewayMock: () =>
-    httpRequest<{ aprovar: boolean }>('/pagamentos/admin/mock', {
+    httpRequest<ConfiguracaoGatewayMock>('/pagamentos/admin/mock', {
       authenticated: true,
     }),
 
   configurarGatewayMock: (aprovar: boolean) =>
-    httpRequest<{ aprovar: boolean }>('/pagamentos/admin/mock', {
+    httpRequest<ConfiguracaoGatewayMock>('/pagamentos/admin/mock', {
       method: 'POST',
       body: { aprovar },
       authenticated: true,

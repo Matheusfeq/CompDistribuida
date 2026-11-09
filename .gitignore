@@ -17,6 +17,8 @@ npm-debug.log*
 *.iml
 .DS_Store
 
+# Variáveis locais (o modelo versionado é o .env.example)
+.env.local
+
 # Chaves e diretórios auxiliares locais
-infra/keys/*.pem
 replica_primaria/

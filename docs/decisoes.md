@@ -32,7 +32,7 @@ Escopo da entrega:
 
 ## A.2 Decisões de implementação tomadas na Fase 1 (revisar se discordar)
 
-- Monorepo (`services/usuarios`, `services/produtos`, `infra/`, `docs/`).
+- Monorepo (`services/usuarios`, `services/produtos`, `infra/`, `docs/`). Reorganizado depois em `backend/` e `frontend/` (ver Parte D).
 - Fase 1 exposta por um **Ingress** no minikube (`/auth`, `/usuarios` → Usuários; `/produtos`, `/categorias` → Produtos). O API Gateway substitui isso na Fase 2.
 - 2 réplicas de cada serviço; sem autoscaling (HPA) na Fase 1.
 - Autenticação: BCrypt para senha; token de acesso com validade de 120 min; **sem refresh token** (simplificação: o cliente faz login de novo).
@@ -48,7 +48,7 @@ Escopo da entrega:
 ### Schemas da Fase 1 (como implementados)
 
 ```sql
--- usuarios (services/usuarios/src/main/resources/db/migration)
+-- usuarios (backend/services/usuarios/src/main/resources/db/migration)
 CREATE TABLE usuarios (
   id         UUID PRIMARY KEY,
   email      VARCHAR(255) NOT NULL UNIQUE,
@@ -63,7 +63,7 @@ CREATE TABLE enderecos (
   complemento VARCHAR(100), bairro VARCHAR(100) NOT NULL, cidade VARCHAR(100) NOT NULL, uf VARCHAR(2) NOT NULL
 );
 
--- catalogo (services/produtos/src/main/resources/db/migration)
+-- catalogo (backend/services/produtos/src/main/resources/db/migration)
 CREATE TABLE categorias (
   id UUID PRIMARY KEY, nome VARCHAR(100) NOT NULL, pai_id UUID REFERENCES categorias(id)
 );
@@ -350,9 +350,18 @@ INSERT INTO pedidos.frete_regiao (digito, valor, prazo_dias) VALUES
 
 # PARTE C: ATUALIZAÇÃO SEMANAS 3 E 4 (implementado)
 
-- **[decidido]** **Catálogo de Preços por Modalidade (`1 = VAREJO`, `2 = ATACADO`) e `qt_atacado`**: implementado dentro de `services/produtos` (schema `catalogo`, ver [ADR 0001](adr/0001-precificacao-varejo-atacado-em-produtos.md)). A coluna antiga `produtos.preco` foi substituída pela tabela `catalogo_precos(produto_id, tipo, preco)` e pela coluna `produtos.qt_atacado` (`>= 2` quando possui atacado, ou `NULL` quando opera apenas no varejo).
+- **[decidido]** **Catálogo de Preços por Modalidade (`1 = VAREJO`, `2 = ATACADO`) e `qt_atacado`**: implementado dentro de `backend/services/produtos` (schema `catalogo`, ver [ADR 0001](adr/0001-precificacao-varejo-atacado-em-produtos.md)). A coluna antiga `produtos.preco` foi substituída pela tabela `catalogo_precos(produto_id, tipo, preco)` e pela coluna `produtos.qt_atacado` (`>= 2` quando possui atacado, ou `NULL` quando opera apenas no varejo).
 - **[decidido]** **Regra de cálculo do Atacado**: quando `quantidade >= qt_atacado` para um mesmo produto no pedido, o serviço de `Pedidos` aplica o preço de `ATACADO` (`tipo = 2`) a todas as unidades daquele item e grava `tipo_preco` + `preco_unitario` no snapshot de `pedidos.pedido_itens`.
-- **[decidido]** **API Gateway (`services/api-gateway`, porta `8080`)**: Spring Cloud Gateway WebMVC com CORS global centralizado, validação de assinatura/expiração do JWT RS256 na borda e repasse do header `Authorization` aos microsserviços.
+- **[decidido]** **API Gateway (`backend/services/api-gateway`, porta `8080`)**: Spring Cloud Gateway WebMVC com CORS global centralizado, validação de assinatura/expiração do JWT RS256 na borda e repasse do header `Authorization` aos microsserviços.
 - **[decidido]** **Saga coreografada via Apache Kafka (KRaft + JSON)**: implementada entre `pedidos` (`:8083`), `estoque` (`:8084`) e `pagamentos` (`:8085`), conforme [ADR 0002](adr/0002-saga-coreografada-com-kafka-json.md).
 - **[decidido]** **Outbox transacional, `eventos_processados` e Resilience4j**: ficam reservados para a próxima entrega (tolerância a falhas).
 - **[decidido]** **Front Básico (`frontend/`, porta `3000`)**: React + Vite + TypeScript + Tailwind CSS v4 + `clsx` + Google Fonts (`Inter`), estruturado por features (`src/app`, `src/features/{catalog,checkout,orders,account,admin}`, `src/shared/{api,model,state,ui}`), com tokens de design e primitivos centralizados em `frontend/src/index.css` e `frontend/src/shared/ui/primitives.tsx`, fronteiras de importação fiscalizadas por ESLint (`frontend/eslint.config.js`), code-splitting por rota (`React.lazy`) e orçamento de bundle Brotli validado no build (`frontend/scripts/check-bundle-budget.mjs`).
+
+---
+
+# PARTE D: ORGANIZAÇÃO DO REPOSITÓRIO
+
+- **[decidido]** **Repositório separado em `backend/` e `frontend/`**: os microsserviços passaram de `services/` para `backend/services/`, e o que só serve ao backend foi junto (`infra/` → `backend/infra/`, `scripts/` → `backend/scripts/`). O `requests.http` (testes manuais pelo REST Client) foi removido. O `frontend/` não mudou. Ficam na raiz o `docker-compose.yml`, que sobe as duas partes, e a documentação (`docs/`, `GLOSSARY.md`, `README.md`).
+- **[decidido]** **Regras de arquitetura em `.agents/rules/arquitetura.md`**: descrevem o padrão já praticado no backend (controller → service → repository por serviço, um schema e um usuário de banco por serviço, Saga via Kafka) e no frontend (features isoladas, `src/shared` independente, cliente HTTP único). Mudança de padrão entra primeiro nesse arquivo.
+- **[decidido]** **Contrato OpenAPI em `shared/openapi.yaml`**: define rotas, corpos e erros da API do Gateway. O frontend gera os tipos a partir dele (`npm run contrato`) e deixa de escrevê-los à mão; o backend Java segue o contrato sem gerar código. Ver [ADR 0003](adr/0003-contrato-openapi-compartilhado.md).
+- **[decidido]** **Chaves do JWT em `.env.example` (versionado) e `.env.local` (fora do git)**: o par RSA de desenvolvimento vem pronto no `.env.example`, em `JWT_CHAVE_PRIVADA` e `JWT_CHAVE_PUBLICA`; cada pessoa copia para o `.env.local` uma vez, e o compose sobe com `--env-file .env.local`. O `docker-compose.yml` monta cada uma como arquivo em `/keys/` (`configs` com `content`), e o `k8s-deploy.sh` cria os Secrets a partir delas. Sai o `gerar-chaves.sh` e a pasta `backend/infra/keys/`. Trade-off aceito: a chave privada fica no git, então qualquer pessoa com o repositório consegue emitir token válido para um ambiente que use esse par; serve só para desenvolvimento e apresentação.

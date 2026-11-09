@@ -1,5 +1,5 @@
 import { httpRequest } from './httpClient';
-import { Categoria, ItemEstoque, Produto } from '../model/catalog';
+import { Categoria, ItemEstoque, PaginaDeProdutos } from '../model/catalog';
 import { Endereco } from '../model/account';
 
 /**
@@ -13,7 +13,7 @@ export const sharedQueries = {
     const params = new URLSearchParams({ size: '50', sort: 'nome,asc' });
     if (busca.trim()) params.set('busca', busca.trim());
     if (categoriaId) params.set('categoriaId', categoriaId);
-    return httpRequest<{ content: Produto[] }>(`/produtos?${params.toString()}`, { retries: 1 });
+    return httpRequest<PaginaDeProdutos>(`/produtos?${params.toString()}`, { retries: 1 });
   },
 
   listarEstoque: () => httpRequest<ItemEstoque[]>('/estoque', { retries: 1 }),
