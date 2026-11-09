@@ -1,17 +1,6 @@
-export interface Usuario {
-  id: string;
-  email: string;
-  nome: string;
-  papel: 'CLIENTE' | 'ADMIN';
-}
+import type { components } from './contrato';
 
-export interface Endereco {
-  id: string;
-  cep: string;
-  logradouro: string;
-  numero: string;
-  complemento?: string;
-  bairro: string;
-  cidade: string;
-  uf: string;
-}
+export type Usuario = components['schemas']['Usuario'];
+export type Endereco = components['schemas']['Endereco'];
+export type EnderecoEntrada = components['schemas']['EnderecoEntrada'];
+export type TokenDeAcesso = components['schemas']['TokenDeAcesso'];

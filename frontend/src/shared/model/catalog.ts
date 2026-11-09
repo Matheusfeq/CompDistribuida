@@ -1,34 +1,15 @@
-export const TIPO_VAREJO = 1;
-export const TIPO_ATACADO = 2;
+import type { components } from './contrato';
 
-export interface ItemPreco {
-  tipo: number; // 1 = VAREJO, 2 = ATACADO
-  preco: number;
-}
+export type TipoPreco = components['schemas']['TipoPreco'];
+export type ItemPreco = components['schemas']['ItemPreco'];
+export type Produto = components['schemas']['Produto'];
+export type ProdutoEntrada = components['schemas']['ProdutoEntrada'];
+export type PaginaDeProdutos = components['schemas']['PaginaDeProdutos'];
+export type Categoria = components['schemas']['Categoria'];
+export type ItemEstoque = components['schemas']['ItemEstoque'];
 
-export interface Produto {
-  id: string;
-  sku: string;
-  nome: string;
-  descricao?: string;
-  imagemUrl?: string | null;
-  categoriaId?: string | null;
-  qtAtacado?: number | null;
-  precos: ItemPreco[];
-  atributos?: Record<string, unknown>;
-  ativo: boolean;
-}
-
-export interface Categoria {
-  id: string;
-  nome: string;
-  paiId?: string | null;
-}
-
-export interface ItemEstoque {
-  produtoId: string;
-  disponivel: number;
-}
+export const TIPO_VAREJO: TipoPreco = 1;
+export const TIPO_ATACADO: TipoPreco = 2;
 
 export function obterPrecoPorTipo(produto: Produto, tipo: number): number | null {
   const encontrado = produto.precos?.find((p) => p.tipo === tipo);

@@ -1,10 +1,7 @@
 import { httpRequest } from '../../../shared/api/httpClient';
-import { Endereco, Usuario } from '../../../shared/model/account';
+import { Endereco, EnderecoEntrada, TokenDeAcesso, Usuario } from '../../../shared/model/account';
 
-export interface LoginResponse {
-  token: string;
-  expiraEmMinutos: number;
-}
+export type LoginResponse = TokenDeAcesso;
 
 export const accountApi = {
   login: (email: string, senha: string) =>
@@ -19,7 +16,7 @@ export const accountApi = {
       body: { nome, email, senha },
     }),
 
-  criarEndereco: (endereco: Omit<Endereco, 'id'>) =>
+  criarEndereco: (endereco: EnderecoEntrada) =>
     httpRequest<Endereco>('/usuarios/me/enderecos', {
       method: 'POST',
       body: endereco,

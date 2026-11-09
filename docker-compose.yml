@@ -16,7 +16,7 @@ services:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
-      - ./infra/postgres/init.sh:/docker-entrypoint-initdb.d/init.sh:ro
+      - ./backend/infra/postgres/init.sh:/docker-entrypoint-initdb.d/init.sh:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d districommerce"]
       interval: 5s
@@ -45,8 +45,20 @@ services:
       timeout: 5s
       retries: 10
 
+  # Interface web do Kafka: tópicos e mensagens da Saga em http://localhost:8090
+  kafka-ui:
+    image: kafbat/kafka-ui:v1.5.0
+    environment:
+      KAFKA_CLUSTERS_0_NAME: districommerce
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+    ports:
+      - "${KAFKA_UI_PORT:-8090}:8080"
+    depends_on:
+      kafka:
+        condition: service_healthy
+
   usuarios:
-    build: ./services/usuarios
+    build: ./backend/services/usuarios
     environment:
       DB_URL: jdbc:postgresql://postgres:5432/districommerce
       DB_PASSWORD: usuarios_dev
@@ -56,8 +68,9 @@ services:
       ADMIN_SENHA: admin12345
       CLIENTE_EMAIL: cliente@districommerce.com
       CLIENTE_SENHA: cliente12345
-    volumes:
-      - ./infra/keys:/keys:ro
+    configs:
+      - { source: jwt-privada, target: /keys/jwt-private.pem }
+      - { source: jwt-publica, target: /keys/jwt-public.pem }
     ports:
       - "${USUARIOS_PORT:-8081}:8081"
     depends_on:
@@ -65,13 +78,13 @@ services:
         condition: service_healthy
 
   produtos:
-    build: ./services/produtos
+    build: ./backend/services/produtos
     environment:
       DB_URL: jdbc:postgresql://postgres:5432/districommerce
       DB_PASSWORD: produtos_dev
       JWT_PUBLIC_KEY: file:/keys/jwt-public.pem
-    volumes:
-      - ./infra/keys/jwt-public.pem:/keys/jwt-public.pem:ro
+    configs:
+      - { source: jwt-publica, target: /keys/jwt-public.pem }
     ports:
       - "${PRODUTOS_PORT:-8082}:8082"
     depends_on:
@@ -79,15 +92,15 @@ services:
         condition: service_healthy
 
   pedidos:
-    build: ./services/pedidos
+    build: ./backend/services/pedidos
     environment:
       DB_URL: jdbc:postgresql://postgres:5432/districommerce
       DB_PASSWORD: pedidos_dev
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       PRODUTOS_URL: http://produtos:8082
       JWT_PUBLIC_KEY: file:/keys/jwt-public.pem
-    volumes:
-      - ./infra/keys/jwt-public.pem:/keys/jwt-public.pem:ro
+    configs:
+      - { source: jwt-publica, target: /keys/jwt-public.pem }
     ports:
       - "${PEDIDOS_PORT:-8083}:8083"
     depends_on:
@@ -97,14 +110,14 @@ services:
         condition: service_healthy
 
   estoque:
-    build: ./services/estoque
+    build: ./backend/services/estoque
     environment:
       DB_URL: jdbc:postgresql://postgres:5432/districommerce
       DB_PASSWORD: estoque_dev
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       JWT_PUBLIC_KEY: file:/keys/jwt-public.pem
-    volumes:
-      - ./infra/keys/jwt-public.pem:/keys/jwt-public.pem:ro
+    configs:
+      - { source: jwt-publica, target: /keys/jwt-public.pem }
     ports:
       - "${ESTOQUE_PORT:-8084}:8084"
     depends_on:
@@ -114,15 +127,15 @@ services:
         condition: service_healthy
 
   pagamentos:
-    build: ./services/pagamentos
+    build: ./backend/services/pagamentos
     environment:
       DB_URL: jdbc:postgresql://postgres:5432/districommerce
       DB_PASSWORD: pagamentos_dev
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       JWT_PUBLIC_KEY: file:/keys/jwt-public.pem
       MOCK_GATEWAY_APROVAR: "true"
-    volumes:
-      - ./infra/keys/jwt-public.pem:/keys/jwt-public.pem:ro
+    configs:
+      - { source: jwt-publica, target: /keys/jwt-public.pem }
     ports:
       - "${PAGAMENTOS_PORT:-8085}:8085"
     depends_on:
@@ -132,7 +145,7 @@ services:
         condition: service_healthy
 
   api-gateway:
-    build: ./services/api-gateway
+    build: ./backend/services/api-gateway
     environment:
       USUARIOS_URL: http://usuarios:8081
       PRODUTOS_URL: http://produtos:8082
@@ -140,8 +153,8 @@ services:
       ESTOQUE_URL: http://estoque:8084
       PAGAMENTOS_URL: http://pagamentos:8085
       JWT_PUBLIC_KEY: file:/keys/jwt-public.pem
-    volumes:
-      - ./infra/keys/jwt-public.pem:/keys/jwt-public.pem:ro
+    configs:
+      - { source: jwt-publica, target: /keys/jwt-public.pem }
     ports:
       - "${GATEWAY_PORT:-8080}:8080"
     depends_on:
@@ -160,3 +173,10 @@ services:
 
 volumes:
   pgdata:
+
+# Chaves do JWT vindas do .env.local (docker compose --env-file .env.local), montadas como arquivo em /keys/ de cada serviço.
+configs:
+  jwt-privada:
+    content: ${JWT_CHAVE_PRIVADA:?defina JWT_CHAVE_PRIVADA no .env.local e suba com --env-file .env.local}
+  jwt-publica:
+    content: ${JWT_CHAVE_PUBLICA:?defina JWT_CHAVE_PUBLICA no .env.local e suba com --env-file .env.local}
