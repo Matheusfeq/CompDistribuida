@@ -26,6 +26,21 @@ public class EnderecoService {
         return repository.save(endereco);
     }
 
+    public Endereco atualizar(UUID usuarioId, UUID id, Endereco dados) {
+        Endereco endereco = repository.findByIdAndUsuarioId(id, usuarioId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Endereço não encontrado"));
+        endereco.setCep(dados.getCep());
+        endereco.setLogradouro(dados.getLogradouro().trim());
+        endereco.setNumero(dados.getNumero().trim());
+        endereco.setComplemento(dados.getComplemento() != null && !dados.getComplemento().isBlank()
+                ? dados.getComplemento().trim()
+                : null);
+        endereco.setBairro(dados.getBairro().trim());
+        endereco.setCidade(dados.getCidade().trim());
+        endereco.setUf(dados.getUf().trim().toUpperCase());
+        return repository.save(endereco);
+    }
+
     public void remover(UUID usuarioId, UUID id) {
         Endereco endereco = repository.findByIdAndUsuarioId(id, usuarioId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Endereço não encontrado"));

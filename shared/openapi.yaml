@@ -86,6 +86,25 @@ paths:
               schema: { $ref: '#/components/schemas/Usuario' }
         '401': { $ref: '#/components/responses/NaoAutenticado' }
         '404': { $ref: '#/components/responses/NaoEncontrado' }
+    put:
+      tags: [usuarios]
+      operationId: atualizarPerfil
+      summary: Atualiza nome, e-mail e opcionalmente a senha do usuário logado
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AtualizarPerfilEntrada' }
+      responses:
+        '200':
+          description: Usuário atualizado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Usuario' }
+        '400': { $ref: '#/components/responses/DadosInvalidos' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflito' }
 
   /usuarios/me/enderecos:
     get:
@@ -120,12 +139,30 @@ paths:
         '401': { $ref: '#/components/responses/NaoAutenticado' }
 
   /usuarios/me/enderecos/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    put:
+      tags: [usuarios]
+      operationId: atualizarEndereco
+      summary: Atualiza um endereço do usuário logado
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EnderecoEntrada' }
+      responses:
+        '200':
+          description: Endereço atualizado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Endereco' }
+        '400': { $ref: '#/components/responses/DadosInvalidos' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
     delete:
       tags: [usuarios]
       operationId: removerEndereco
       summary: Remove um endereço do usuário logado
-      parameters:
-        - $ref: '#/components/parameters/Id'
       responses:
         '204': { description: Removido }
         '401': { $ref: '#/components/responses/NaoAutenticado' }
@@ -229,6 +266,7 @@ paths:
           schema: { type: integer, minimum: 0, default: 0 }
         - name: size
           in: query
+          description: Quantidade por página
           schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
         - name: sort
           in: query
@@ -518,6 +556,22 @@ paths:
         '401': { $ref: '#/components/responses/NaoAutenticado' }
         '404': { $ref: '#/components/responses/NaoEncontrado' }
 
+  /pagamentos/admin/transacoes:
+    get:
+      tags: [pagamentos]
+      operationId: listarTransacoesAdmin
+      summary: Lista todas as transações de pagamento, mais recentes primeiro (ADMIN)
+      responses:
+        '200':
+          description: Transações de pagamento
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Transacao' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+
   /pagamentos/admin/mock:
     get:
       tags: [pagamentos]
@@ -626,6 +680,14 @@ components:
         nome: { type: string, minLength: 1 }
         email: { type: string, format: email }
         senha: { type: string, minLength: 8, maxLength: 72 }
+
+    AtualizarPerfilEntrada:
+      type: object
+      required: [nome, email]
+      properties:
+        nome: { type: string, minLength: 1 }
+        email: { type: string, format: email }
+        novaSenha: { type: [string, 'null'], minLength: 8, maxLength: 72 }
 
     LoginEntrada:
       type: object

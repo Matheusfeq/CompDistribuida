@@ -1,5 +1,6 @@
 package com.br.unifor.districommerce.pagamentos.controller;
 
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -25,6 +26,11 @@ public class PagamentoController {
     @GetMapping("/pedido/{pedidoId}")
     public Transacao buscarPorPedido(@PathVariable UUID pedidoId) {
         return pagamentoService.buscarPorPedido(pedidoId);
+    }
+
+    @GetMapping("/admin/transacoes")
+    public List<Transacao> listarTransacoesAdmin() {
+        return pagamentoService.listarTodas();
     }
 
     @GetMapping("/admin/mock")
