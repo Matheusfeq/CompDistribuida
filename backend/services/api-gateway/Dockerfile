@@ -1,9 +1,9 @@
+# syntax=docker/dockerfile:1.7
 FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /app
 COPY pom.xml .
-RUN mvn -B -q dependency:go-offline
 COPY src ./src
-RUN mvn -B -q package -DskipTests
+RUN --mount=type=cache,id=m2,target=/root/.m2 mvn -B -q package -DskipTests -Dmaven.artifact.threads=10
 
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
