@@ -94,8 +94,10 @@ frontend/src/
   index.css            tokens de design (@theme do Tailwind)
   app/                 shell: App.tsx (providers, navegação por estado, lazy das páginas), AppHeader.tsx
   features/<feature>/  catalog, checkout, orders, account, admin
-    api/               <feature>Api.ts: chamadas HTTP da feature
-    components/        <Feature>Page.tsx (com export default) e componentes da feature
+    api/               <feature>Api.ts: chamadas HTTP da feature (opcional)
+    pages/             <Feature>Page.tsx (com export default): página de entrada da rota (React.lazy)
+    components/        componentes visuais internos da feature (opcional)
+    hooks/             use<Feature>.ts: estado local, queries e ações da feature (opcional)
     model/             tipos usados só pela feature (opcional)
   shared/
     api/               httpClient.ts, useQuery.ts (useServerQuery), sharedQueries.ts
@@ -121,7 +123,7 @@ frontend/src/
 ### 3.5 Dados e estado
 
 - Dado do servidor: `useServerQuery(chave, fetcher, { enabled, refetchIntervalMs })`, com chave `'<feature>:<assunto>'`. Leitura usada por mais de uma feature fica em `sharedQueries`.
-- Estado global de cliente só para o que é de fato global (sessão/token, carrinho, toast), em `shared/state`. O restante é estado local do componente.
+- Estado global de cliente só para o que é de fato global (sessão/token, carrinho, toast), em `shared/state`. O restante é estado local do componente ou hook da feature (`features/<feature>/hooks/`).
 - Token em `localStorage` via `tokenStorage`.
 
 ### 3.6 UI
@@ -131,5 +133,5 @@ frontend/src/
 ### 3.7 Build e orçamento
 
 - `npm run build` = `lint` + `typecheck` + `vite build` + `check:budget`. Build quebrado em qualquer etapa não entra.
-- Cada página é um chunk lazy (`React.lazy` em `App.tsx`) com orçamento Brotli em `package.json` (`bundlesize`). Página nova ganha a própria linha no orçamento.
-- Nomes de arquivo e de pasta da feature em inglês (`OrdersPage.tsx`, `ordersApi.ts`); funções, variáveis e textos de domínio em português (`listarMeusPedidos`, `onIrParaCatalogo`).
+- Cada página em `features/<feature>/pages/<Feature>Page.tsx` é um chunk lazy (`React.lazy` em `App.tsx`) com orçamento Brotli em `package.json` (`bundlesize`). Página nova ganha a própria linha no orçamento.
+- Nomes de arquivo e de pasta da feature em inglês (`OrdersPage.tsx`, `useOrders.ts`, `ordersApi.ts`); funções, variáveis e textos de domínio em português (`listarMeusPedidos`, `onIrParaCatalogo`).

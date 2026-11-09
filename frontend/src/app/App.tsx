@@ -9,11 +9,11 @@ import { AppHeader, AppRoute } from './AppHeader';
 /**
  * Code-splitting por rota (lazy chunks independentes por feature).
  */
-const CatalogPage = lazy(() => import('../features/catalog/components/CatalogPage'));
-const CheckoutPage = lazy(() => import('../features/checkout/components/CheckoutPage'));
-const OrdersPage = lazy(() => import('../features/orders/components/OrdersPage'));
-const AccountPage = lazy(() => import('../features/account/components/AccountPage'));
-const AdminPage = lazy(() => import('../features/admin/components/AdminPage'));
+const CatalogPage = lazy(() => import('../features/catalog/pages/CatalogPage'));
+const CheckoutPage = lazy(() => import('../features/checkout/pages/CheckoutPage'));
+const OrdersPage = lazy(() => import('../features/orders/pages/OrdersPage'));
+const AccountPage = lazy(() => import('../features/account/pages/AccountPage'));
+const AdminPage = lazy(() => import('../features/admin/pages/AdminPage'));
 
 type SecaoAdmin = 'dashboard' | 'itens' | 'pedidos' | 'pagamentos';
 

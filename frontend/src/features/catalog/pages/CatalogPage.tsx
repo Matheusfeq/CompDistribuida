@@ -1,16 +1,15 @@
-import React, { useMemo } from 'react';
-import { sharedQueries } from '../../../shared/api/sharedQueries';
-import { useServerQuery } from '../../../shared/api/useQuery';
+import React from 'react';
 import { useCart } from '../../../shared/state/cart';
 import { Card, designTokens } from '../../../shared/ui/primitives';
-import { ProductCard } from './ProductCard';
+import { ProductCard } from '../components/ProductCard';
+import { useCatalog } from '../hooks/useCatalog';
 
-interface CatalogPageProps {
+type CatalogPageProps = {
   busca: string;
   categoriaId: string;
   onLimparFiltros: () => void;
   onIrParaCarrinho: () => void;
-}
+};
 
 export const CatalogPage: React.FC<CatalogPageProps> = ({
   busca,
@@ -19,32 +18,9 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
   onIrParaCarrinho,
 }) => {
   const { itens, adicionarUm } = useCart();
+  const { produtos, estoqueMap, carregandoInicial } = useCatalog(busca, categoriaId);
 
-  const { data: catalogo, loading } = useServerQuery(
-    `catalog:${busca}:${categoriaId}`,
-    async () => {
-      const [produtosRes, estoqueRes] = await Promise.all([
-        sharedQueries.listarProdutos(busca, categoriaId),
-        sharedQueries.listarEstoque().catch(() => []),
-      ]);
-      return {
-        produtos: produtosRes.content ?? [],
-        estoque: estoqueRes,
-      };
-    }
-  );
-
-  const estoqueMap = useMemo(() => {
-    const mapa: Record<string, number> = {};
-    for (const item of catalogo?.estoque ?? []) {
-      mapa[item.produtoId] = item.disponivel;
-    }
-    return mapa;
-  }, [catalogo?.estoque]);
-
-  const produtos = catalogo?.produtos ?? [];
-
-  if (loading && !catalogo) {
+  if (carregandoInicial) {
     return (
       <Card className="py-12 text-center text-sm text-ink-muted">
         Carregando produtos do catálogo…
