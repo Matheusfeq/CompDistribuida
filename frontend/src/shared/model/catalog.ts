@@ -6,6 +6,7 @@ export type Produto = components['schemas']['Produto'];
 export type ProdutoEntrada = components['schemas']['ProdutoEntrada'];
 export type PaginaDeProdutos = components['schemas']['PaginaDeProdutos'];
 export type Categoria = components['schemas']['Categoria'];
+export type CategoriaEntrada = components['schemas']['CategoriaEntrada'];
 export type ItemEstoque = components['schemas']['ItemEstoque'];
 
 export const TIPO_VAREJO: TipoPreco = 1;

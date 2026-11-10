@@ -1,5 +1,12 @@
-import { httpRequest } from '../../../shared/api/httpClient';
-import { Endereco, EnderecoEntrada, TokenDeAcesso, Usuario } from '../../../shared/model/account';
+import { consultarCepBrasil, httpRequest } from '../../../shared/api/httpClient';
+import {
+  AtualizarPerfilEntrada,
+  DadosCepBrasil,
+  Endereco,
+  EnderecoEntrada,
+  TokenDeAcesso,
+  Usuario,
+} from '../../../shared/model/account';
 
 export type LoginResponse = TokenDeAcesso;
 
@@ -16,9 +23,23 @@ export const accountApi = {
       body: { nome, email, senha },
     }),
 
+  atualizarPerfil: (payload: AtualizarPerfilEntrada) =>
+    httpRequest<Usuario>('/usuarios/me', {
+      method: 'PUT',
+      body: payload,
+      authenticated: true,
+    }),
+
   criarEndereco: (endereco: EnderecoEntrada) =>
     httpRequest<Endereco>('/usuarios/me/enderecos', {
       method: 'POST',
+      body: endereco,
+      authenticated: true,
+    }),
+
+  atualizarEndereco: (id: string, endereco: EnderecoEntrada) =>
+    httpRequest<Endereco>(`/usuarios/me/enderecos/${id}`, {
+      method: 'PUT',
       body: endereco,
       authenticated: true,
     }),
@@ -28,4 +49,6 @@ export const accountApi = {
       method: 'DELETE',
       authenticated: true,
     }),
+
+  consultarCep: (cep: string): Promise<DadosCepBrasil | null> => consultarCepBrasil(cep),
 };

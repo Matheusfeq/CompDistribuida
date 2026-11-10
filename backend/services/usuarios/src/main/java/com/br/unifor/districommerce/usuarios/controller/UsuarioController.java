@@ -3,6 +3,7 @@ package com.br.unifor.districommerce.usuarios.controller;
 import java.util.List;
 import java.util.UUID;
 
+import com.br.unifor.districommerce.usuarios.model.AtualizarPerfilRequest;
 import com.br.unifor.districommerce.usuarios.model.Endereco;
 import com.br.unifor.districommerce.usuarios.model.Usuario;
 import com.br.unifor.districommerce.usuarios.services.EnderecoService;
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -35,6 +37,12 @@ public class UsuarioController {
         return usuarioService.buscar(idDo(jwt));
     }
 
+    @PutMapping
+    public Usuario atualizarPerfil(@AuthenticationPrincipal Jwt jwt,
+                                   @Valid @RequestBody AtualizarPerfilRequest request) {
+        return usuarioService.atualizar(idDo(jwt), request);
+    }
+
     @GetMapping("/enderecos")
     public List<Endereco> listarEnderecos(@AuthenticationPrincipal Jwt jwt) {
         return enderecoService.listar(idDo(jwt));
@@ -44,6 +52,13 @@ public class UsuarioController {
     public ResponseEntity<Endereco> adicionarEndereco(@AuthenticationPrincipal Jwt jwt,
                                                       @Valid @RequestBody Endereco endereco) {
         return ResponseEntity.status(HttpStatus.CREATED).body(enderecoService.adicionar(idDo(jwt), endereco));
+    }
+
+    @PutMapping("/enderecos/{id}")
+    public Endereco atualizarEndereco(@AuthenticationPrincipal Jwt jwt,
+                                      @PathVariable UUID id,
+                                      @Valid @RequestBody Endereco endereco) {
+        return enderecoService.atualizar(idDo(jwt), id, endereco);
     }
 
     @DeleteMapping("/enderecos/{id}")

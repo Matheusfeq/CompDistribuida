@@ -8,7 +8,7 @@ import { designTokens } from '../shared/ui/primitives';
 
 export type AppRoute = 'catalogo' | 'carrinho' | 'pedidos' | 'conta' | 'admin';
 
-interface AppHeaderProps {
+type AppHeaderProps = {
   rotaAtiva: AppRoute;
   buscaAtiva: string;
   categoriaAtiva: string;
@@ -17,7 +17,7 @@ interface AppHeaderProps {
   onBuscar: (termo: string) => void;
   onSelecionarCategoria: (categoriaId: string) => void;
   onResetarVitrine: () => void;
-}
+};
 
 export const AppHeader: React.FC<AppHeaderProps> = ({
   rotaAtiva,
@@ -99,6 +99,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
             <button
               type="button"
               onClick={() => onNavegar('conta')}
+              title="Alterar endereço de entrega"
               className="flex items-center gap-1.5 text-left hover:bg-white/10 px-2 py-1 rounded-sm cursor-pointer transition-colors"
             >
               <svg
@@ -115,8 +116,8 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                 <span className="block text-[10px] text-white/65">Enviar para</span>
                 <span className="block text-xs font-medium text-white">
                   {enderecoAtivo
-                    ? `${enderecoAtivo.cidade} • ${enderecoAtivo.cep}`
-                    : 'Informe seu CEP'}
+                    ? `${enderecoAtivo.cidade}/${enderecoAtivo.uf} • ${enderecoAtivo.cep}`
+                    : 'Cadastrar CEP'}
                 </span>
               </div>
             </button>
@@ -150,7 +151,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
             </nav>
           </div>
 
-          <nav className="flex items-center gap-4">
+          <nav className="flex items-center gap-3 sm:gap-4">
             {!usuario ? (
               <>
                 <button
@@ -163,24 +164,65 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                 <button
                   type="button"
                   onClick={() => onAbrirConta('login')}
+                  aria-label="Acessar minha conta"
                   className={clsx(
-                    designTokens.header.navLink,
-                    rotaAtiva === 'conta' && designTokens.header.navLinkActive
+                    'inline-flex items-center gap-2 px-2.5 py-1 rounded-md transition-colors cursor-pointer text-xs sm:text-sm',
+                    rotaAtiva === 'conta'
+                      ? 'bg-brand-amber text-brand-black font-semibold'
+                      : 'bg-white/10 text-white hover:bg-white/15'
                   )}
                 >
-                  Entrar
+                  <svg
+                    className="w-4 h-4 shrink-0"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                  >
+                    <circle cx="12" cy="8" r="4" />
+                    <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" strokeLinecap="round" />
+                  </svg>
+                  <span>Entrar</span>
                 </button>
               </>
             ) : (
               <button
                 type="button"
                 onClick={() => onNavegar('conta')}
+                title="Meus dados e endereços"
+                aria-label="Minha conta e endereços"
                 className={clsx(
-                  designTokens.header.navLink,
-                  rotaAtiva === 'conta' && designTokens.header.navLinkActive
+                  'inline-flex items-center gap-2 px-2.5 py-1 rounded-md transition-colors cursor-pointer text-left',
+                  rotaAtiva === 'conta'
+                    ? 'bg-brand-amber text-brand-black font-semibold'
+                    : 'bg-white/10 text-white hover:bg-white/15'
                 )}
               >
-                Olá, {usuario.nome.split(' ')[0]}
+                <span
+                  className={clsx(
+                    'w-6 h-6 rounded-full flex items-center justify-center shrink-0',
+                    rotaAtiva === 'conta'
+                      ? 'bg-brand-black text-brand-amber'
+                      : 'bg-brand-amber text-brand-black'
+                  )}
+                >
+                  <svg
+                    className="w-3.5 h-3.5"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                  >
+                    <circle cx="12" cy="8" r="4" />
+                    <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" strokeLinecap="round" />
+                  </svg>
+                </span>
+                <div className="leading-tight">
+                  <span className="block text-[10px] opacity-75">Minha conta</span>
+                  <span className="block text-xs font-semibold">
+                    {usuario.nome.split(' ')[0]}
+                  </span>
+                </div>
               </button>
             )}
 
@@ -193,7 +235,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                   rotaAtiva === 'pedidos' && designTokens.header.navLinkActive
                 )}
               >
-                Compras
+                Minhas Compras
               </button>
             )}
 
@@ -202,11 +244,13 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                 type="button"
                 onClick={() => onNavegar('admin')}
                 className={clsx(
-                  designTokens.header.navLink,
-                  rotaAtiva === 'admin' && designTokens.header.navLinkActive
+                  'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer',
+                  rotaAtiva === 'admin'
+                    ? 'bg-brand-amber text-brand-black'
+                    : 'bg-brand-amber/20 text-brand-amber border border-brand-amber/40 hover:bg-brand-amber hover:text-brand-black'
                 )}
               >
-                Admin
+                Painel Admin
               </button>
             )}
 

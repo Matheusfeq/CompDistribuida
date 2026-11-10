@@ -1,3 +1,5 @@
+import type { DadosCepBrasil } from '../model/account';
+
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080';
 const TOKEN_STORAGE_KEY = 'dc_token';
 
@@ -78,4 +80,64 @@ export async function httpRequest<T>(path: string, options: RequestOptions = {})
   }
 
   throw lastError;
+}
+
+/**
+ * Consulta gratuita de CEP brasileiro (ViaCEP com fallback automático na BrasilAPI).
+ * Permanece centralizada em httpClient.ts para respeitar o isolamento de `fetch`.
+ */
+export async function consultarCepBrasil(cep: string): Promise<DadosCepBrasil | null> {
+  const cepLimpo = cep.replace(/\D/g, '');
+  if (cepLimpo.length !== 8) {
+    return null;
+  }
+
+  try {
+    const res = await fetch(`https://viacep.com.br/ws/${cepLimpo}/json/`);
+    if (res.ok) {
+      const data = (await res.json()) as {
+        erro?: boolean;
+        logradouro?: string;
+        bairro?: string;
+        localidade?: string;
+        uf?: string;
+      };
+      if (!data.erro && data.localidade && data.uf) {
+        return {
+          cep: cepLimpo,
+          logradouro: data.logradouro || '',
+          bairro: data.bairro || '',
+          cidade: data.localidade,
+          uf: data.uf.toUpperCase(),
+        };
+      }
+    }
+  } catch {
+    // Tenta fallback na BrasilAPI
+  }
+
+  try {
+    const res = await fetch(`https://brasilapi.com.br/api/cep/v1/${cepLimpo}`);
+    if (res.ok) {
+      const data = (await res.json()) as {
+        street?: string;
+        neighborhood?: string;
+        city?: string;
+        state?: string;
+      };
+      if (data.city && data.state) {
+        return {
+          cep: cepLimpo,
+          logradouro: data.street || '',
+          bairro: data.neighborhood || '',
+          cidade: data.city,
+          uf: data.state.toUpperCase(),
+        };
+      }
+    }
+  } catch {
+    // Ignora falha de rede
+  }
+
+  return null;
 }

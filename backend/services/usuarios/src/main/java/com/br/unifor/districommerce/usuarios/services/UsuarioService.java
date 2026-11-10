@@ -3,6 +3,7 @@ package com.br.unifor.districommerce.usuarios.services;
 import java.time.Instant;
 import java.util.UUID;
 
+import com.br.unifor.districommerce.usuarios.model.AtualizarPerfilRequest;
 import com.br.unifor.districommerce.usuarios.model.CadastroRequest;
 import com.br.unifor.districommerce.usuarios.model.LoginRequest;
 import com.br.unifor.districommerce.usuarios.model.TokenResponse;
@@ -47,5 +48,19 @@ public class UsuarioService {
     public Usuario buscar(UUID id) {
         return repository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuário não encontrado"));
+    }
+
+    public Usuario atualizar(UUID id, AtualizarPerfilRequest req) {
+        Usuario usuario = buscar(id);
+        String novoEmail = req.email().trim().toLowerCase();
+        if (!novoEmail.equalsIgnoreCase(usuario.getEmail()) && repository.existsByEmail(novoEmail)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "E-mail já cadastrado por outro usuário");
+        }
+        usuario.setNome(req.nome().trim());
+        usuario.setEmail(novoEmail);
+        if (req.novaSenha() != null && !req.novaSenha().isBlank()) {
+            usuario.setSenhaHash(passwordEncoder.encode(req.novaSenha()));
+        }
+        return repository.save(usuario);
     }
 }

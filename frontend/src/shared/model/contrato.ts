@@ -47,7 +47,8 @@ export interface paths {
         };
         /** Dados do usuário logado */
         get: operations["buscarPerfil"];
-        put?: never;
+        /** Atualiza nome, e-mail e opcionalmente a senha do usuário logado */
+        put: operations["atualizarPerfil"];
         post?: never;
         delete?: never;
         options?: never;
@@ -77,11 +78,14 @@ export interface paths {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
             cookie?: never;
         };
         get?: never;
-        put?: never;
+        /** Atualiza um endereço do usuário logado */
+        put: operations["atualizarEndereco"];
         post?: never;
         /** Remove um endereço do usuário logado */
         delete: operations["removerEndereco"];
@@ -329,6 +333,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pagamentos/admin/transacoes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lista todas as transações de pagamento, mais recentes primeiro (ADMIN) */
+        get: operations["listarTransacoesAdmin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pagamentos/admin/mock": {
         parameters: {
             query?: never;
@@ -377,6 +398,12 @@ export interface components {
             /** Format: email */
             email: string;
             senha: string;
+        };
+        AtualizarPerfilEntrada: {
+            nome: string;
+            /** Format: email */
+            email: string;
+            novaSenha?: string | null;
         };
         LoginEntrada: {
             email: string;
@@ -705,6 +732,34 @@ export interface operations {
             404: components["responses"]["NaoEncontrado"];
         };
     };
+    atualizarPerfil: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AtualizarPerfilEntrada"];
+            };
+        };
+        responses: {
+            /** @description Usuário atualizado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Usuario"];
+                };
+            };
+            400: components["responses"]["DadosInvalidos"];
+            401: components["responses"]["NaoAutenticado"];
+            404: components["responses"]["NaoEncontrado"];
+            409: components["responses"]["Conflito"];
+        };
+    };
     listarEnderecos: {
         parameters: {
             query?: never;
@@ -750,6 +805,35 @@ export interface operations {
             };
             400: components["responses"]["DadosInvalidos"];
             401: components["responses"]["NaoAutenticado"];
+        };
+    };
+    atualizarEndereco: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnderecoEntrada"];
+            };
+        };
+        responses: {
+            /** @description Endereço atualizado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Endereco"];
+                };
+            };
+            400: components["responses"]["DadosInvalidos"];
+            401: components["responses"]["NaoAutenticado"];
+            404: components["responses"]["NaoEncontrado"];
         };
     };
     removerEndereco: {
@@ -906,6 +990,7 @@ export interface operations {
                 categoriaId?: string;
                 /** @description Página, começando em 0 */
                 page?: number;
+                /** @description Quantidade por página */
                 size?: number;
                 /** @description Campo e direção, ex. `nome,asc` */
                 sort?: string;
@@ -1311,6 +1396,28 @@ export interface operations {
             };
             401: components["responses"]["NaoAutenticado"];
             404: components["responses"]["NaoEncontrado"];
+        };
+    };
+    listarTransacoesAdmin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Transações de pagamento */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Transacao"][];
+                };
+            };
+            401: components["responses"]["NaoAutenticado"];
+            403: components["responses"]["SemPermissao"];
         };
     };
     consultarGatewayMock: {

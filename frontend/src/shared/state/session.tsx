@@ -8,7 +8,8 @@ interface SessionContextValue {
   autenticado: boolean;
   enderecoAtivo: Endereco | null;
   definirEnderecoAtivo: (endereco: Endereco | null) => void;
-  iniciarSessao: (token: string) => Promise<void>;
+  atualizarUsuario: (usuario: Usuario) => void;
+  iniciarSessao: (token: string) => Promise<Usuario | null>;
   encerrarSessao: () => void;
 }
 
@@ -22,7 +23,7 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [usuario, setUsuario] = useState<Usuario | null>(null);
   const [enderecoAtivo, setEnderecoAtivo] = useState<Endereco | null>(null);
 
-  const carregarSessao = useCallback(async (jwt: string) => {
+  const carregarSessao = useCallback(async (jwt: string): Promise<Usuario | null> => {
     tokenStorage.set(jwt);
     setToken(jwt);
     try {
@@ -35,11 +36,13 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
         if (atual && enderecos.some((e) => e.id === atual.id)) return atual;
         return enderecos[0] ?? null;
       });
+      return perfil;
     } catch {
       tokenStorage.clear();
       setToken(null);
       setUsuario(null);
       setEnderecoAtivo(null);
+      return null;
     }
   }, []);
 
@@ -62,6 +65,7 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
         autenticado: Boolean(usuario && token),
         enderecoAtivo,
         definirEnderecoAtivo: setEnderecoAtivo,
+        atualizarUsuario: setUsuario,
         iniciarSessao: carregarSessao,
         encerrarSessao,
       }}

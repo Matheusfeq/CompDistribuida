@@ -1,8 +1,5 @@
-import React, { useMemo } from 'react';
-import { sharedQueries } from '../../../shared/api/sharedQueries';
-import { useServerQuery } from '../../../shared/api/useQuery';
+import React from 'react';
 import { formatarMoeda, TIPO_ATACADO } from '../../../shared/model/catalog';
-import { useSession } from '../../../shared/state/session';
 import {
   Badge,
   Button,
@@ -10,41 +7,18 @@ import {
   ProductImage,
   statusPedidoInfo,
 } from '../../../shared/ui/primitives';
-import { ordersApi } from '../api/ordersApi';
+import { useOrders } from '../hooks/useOrders';
 
-interface OrdersPageProps {
+type OrdersPageProps = {
   onIrParaCatalogo: () => void;
   onIrParaConta: () => void;
-}
+};
 
 export const OrdersPage: React.FC<OrdersPageProps> = ({
   onIrParaCatalogo,
   onIrParaConta,
 }) => {
-  const { autenticado } = useSession();
-
-  const { data: pedidos, loading } = useServerQuery(
-    'orders:meus-pedidos',
-    () => ordersApi.listarMeusPedidos(),
-    {
-      enabled: autenticado,
-      refetchIntervalMs: 2500,
-    }
-  );
-
-  const { data: catalogoRes } = useServerQuery(
-    'orders:catalogo-imagens',
-    () => sharedQueries.listarProdutos(),
-    { enabled: autenticado }
-  );
-
-  const imagensCatalogo = useMemo(() => {
-    const mapa: Record<string, string | null | undefined> = {};
-    for (const p of catalogoRes?.content ?? []) {
-      mapa[p.id] = p.imagemUrl;
-    }
-    return mapa;
-  }, [catalogoRes]);
+  const { autenticado, listaPedidos, imagensCatalogo, carregandoInicial } = useOrders();
 
   if (!autenticado) {
     return (
@@ -59,15 +33,13 @@ export const OrdersPage: React.FC<OrdersPageProps> = ({
     );
   }
 
-  if (loading && !pedidos) {
+  if (carregandoInicial) {
     return (
       <Card className="max-w-4xl mx-auto py-12 text-center text-sm text-ink-muted">
         Carregando histórico de compras…
       </Card>
     );
   }
-
-  const listaPedidos = pedidos ?? [];
 
   return (
     <div className="max-w-4xl mx-auto space-y-4">

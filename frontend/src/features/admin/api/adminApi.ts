@@ -1,7 +1,13 @@
 import { httpRequest } from '../../../shared/api/httpClient';
-import { ItemEstoque, Produto, ProdutoEntrada } from '../../../shared/model/catalog';
+import {
+  Categoria,
+  CategoriaEntrada,
+  ItemEstoque,
+  Produto,
+  ProdutoEntrada,
+} from '../../../shared/model/catalog';
 import type { components } from '../../../shared/model/contrato';
-import { Pedido } from '../../../shared/model/order';
+import { Pedido, Transacao } from '../../../shared/model/order';
 
 export type SalvarProdutoInput = ProdutoEntrada;
 type ConfiguracaoGatewayMock = components['schemas']['ConfiguracaoGatewayMock'];
@@ -18,6 +24,25 @@ export const adminApi = {
     httpRequest<Produto>(`/produtos/${id}`, {
       method: 'PUT',
       body: payload,
+      authenticated: true,
+    }),
+
+  desativarProduto: (id: string) =>
+    httpRequest<void>(`/produtos/${id}`, {
+      method: 'DELETE',
+      authenticated: true,
+    }),
+
+  criarCategoria: (payload: CategoriaEntrada) =>
+    httpRequest<Categoria>('/categorias', {
+      method: 'POST',
+      body: payload,
+      authenticated: true,
+    }),
+
+  removerCategoria: (id: string) =>
+    httpRequest<void>(`/categorias/${id}`, {
+      method: 'DELETE',
       authenticated: true,
     }),
 
@@ -43,6 +68,11 @@ export const adminApi = {
   registrarEntrega: (pedidoId: string) =>
     httpRequest<Pedido>(`/admin/pedidos/${pedidoId}/entrega`, {
       method: 'POST',
+      authenticated: true,
+    }),
+
+  listarTransacoes: () =>
+    httpRequest<Transacao[]>('/pagamentos/admin/transacoes', {
       authenticated: true,
     }),
 
