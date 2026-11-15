@@ -56,12 +56,11 @@ public class ProdutoService {
     @Transactional
     public Produto atualizar(UUID id, Produto dados) {
         Produto produto = buscar(id);
-        if (!produto.getSku().equals(dados.getSku()) && repository.existsBySku(dados.getSku())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "SKU já cadastrado");
+        if (!produto.getSku().equals(dados.getSku())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "O SKU não pode ser alterado");
         }
         validarCategoria(dados.getCategoriaId());
         List<ItemPreco> precosNormalizados = validarPrecos(dados.getQtAtacado(), dados.getPrecos());
-        produto.setSku(dados.getSku());
         produto.setNome(dados.getNome());
         produto.setDescricao(dados.getDescricao());
         produto.setImagemUrl(dados.getImagemUrl());

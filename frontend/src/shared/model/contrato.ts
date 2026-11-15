@@ -151,6 +151,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/produtos/importacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Carga de produtos por CSV (ADMIN)
+         * @description Arquivo CSV em UTF-8, separado por `;`, com o cabeçalho
+         *     `sku;nome;descricao;categoria;preco_varejo;preco_atacado;qt_atacado;imagem_url`.
+         *     Obrigatórias: `sku`, `nome`, `preco_varejo`. `categoria` é o nome de uma categoria existente.
+         *     Decimal com vírgula ou ponto. Até 1.000 linhas. Cada linha é independente: as válidas são criadas
+         *     e as inválidas voltam em `erros`. SKU já cadastrado é erro da linha (não atualiza produto).
+         */
+        post: operations["importarProdutos"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/produtos/{id}": {
         parameters: {
             query?: never;
@@ -162,7 +186,10 @@ export interface paths {
         };
         /** Busca um produto, inclusive inativo */
         get: operations["buscarProduto"];
-        /** Substitui os dados e os preços do produto (ADMIN) */
+        /**
+         * Substitui os dados e os preços do produto (ADMIN)
+         * @description O `sku` é imutável; enviar um SKU diferente do atual responde 400.
+         */
         put: operations["atualizarProduto"];
         post?: never;
         /** Desativa o produto (remoção lógica, ADMIN) */
@@ -357,11 +384,45 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Se o gateway simulado está aprovando cobranças (ADMIN) */
+        /** Modo do gateway simulado e estado do circuito Pagamentos -> Gateway (ADMIN) */
         get: operations["consultarGatewayMock"];
         put?: never;
-        /** Liga ou desliga a aprovação do gateway simulado (ADMIN) */
+        /** Troca o modo do gateway simulado (ADMIN) */
         post: operations["configurarGatewayMock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/logistica/entregas/{pedidoId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Entrega do pedido e trajeto do veículo (dono do pedido ou ADMIN) */
+        get: operations["rastrearEntrega"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/logistica/admin/veiculos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Frota IoT e situação de cada veículo (ADMIN) */
+        get: operations["listarVeiculos"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -504,6 +565,17 @@ export interface components {
                 totalPages: number;
             };
         };
+        ResultadoImportacao: {
+            /** @description Linhas de dados no arquivo (sem o cabeçalho) */
+            total: number;
+            criados: number;
+            erros: {
+                /** @description Linha no arquivo */
+                linha: number;
+                sku: string;
+                mensagem: string;
+            }[];
+        };
         ItemEstoque: {
             /** Format: uuid */
             produtoId: string;
@@ -583,6 +655,10 @@ export interface components {
         };
         /** @enum {string} */
         StatusTransacao: "PENDENTE" | "APROVADO" | "RECUSADO" | "REEMBOLSADO";
+        /**
+         * @description Nasce PENDENTE; um worker chama o gateway externo de forma assíncrona.
+         *     Falha técnica mantém PENDENTE e reagenda (`proximaTentativaEm`); na 5ª vira RECUSADO.
+         */
         Transacao: {
             /** Format: uuid */
             id: string;
@@ -591,15 +667,80 @@ export interface components {
             valor: number;
             gatewayId: string | null;
             status: components["schemas"]["StatusTransacao"];
+            /** @description RECUSADO_PELO_GATEWAY, GATEWAY_INDISPONIVEL ou PEDIDO_CANCELADO */
+            motivo: string | null;
+            /** @description Chamadas ao gateway que chegaram a acontecer */
             tentativas: number;
+            /** Format: date-time */
+            proximaTentativaEm: string | null;
             /** Format: date-time */
             criadoEm: string;
             /** Format: date-time */
             atualizadoEm: string;
         };
+        /**
+         * @description APROVAR e RECUSAR respondem na hora. FALHAR responde 503 e LENTO demora 5s (estoura o timeout):
+         *     os dois contam como falha técnica e abrem o circuito.
+         * @enum {string}
+         */
+        ModoGateway: "APROVAR" | "RECUSAR" | "FALHAR" | "LENTO";
+        /** @enum {string} */
+        EstadoCircuito: "CLOSED" | "OPEN" | "HALF_OPEN" | "DISABLED" | "FORCED_OPEN" | "METRICS_ONLY";
         ConfiguracaoGatewayMock: {
-            /** @description true aprova as cobranças; false recusa (testa a compensação) */
-            aprovar: boolean;
+            modo: components["schemas"]["ModoGateway"];
+        };
+        EstadoGatewayMock: {
+            /** @description `null` quando o gateway simulado não respondeu */
+            modo: components["schemas"]["ModoGateway"] | null;
+            circuito: components["schemas"]["EstadoCircuito"];
+        };
+        /** @enum {string} */
+        StatusEntrega: "EM_TRANSITO" | "ENTREGUE";
+        Entrega: {
+            /** Format: uuid */
+            pedidoId: string;
+            /** Format: uuid */
+            usuarioId: string;
+            veiculoId: string;
+            codigoRastreio: string | null;
+            status: components["schemas"]["StatusEntrega"];
+            ultimaLatitude: number | null;
+            ultimaLongitude: number | null;
+            /** @description Temperatura do baú em °C */
+            ultimaTemperatura: number | null;
+            /** Format: date-time */
+            ultimaLeituraEm: string | null;
+            /** Format: date-time */
+            criadoEm: string;
+            /** Format: date-time */
+            entregueEm: string | null;
+        };
+        /** @description Telemetria publicada pelo veículo via MQTT */
+        Leitura: {
+            id: number;
+            /** Format: uuid */
+            pedidoId: string;
+            veiculoId: string;
+            latitude: number;
+            longitude: number;
+            temperatura: number | null;
+            /** Format: date-time */
+            lidoEm: string;
+        };
+        Rastreio: {
+            entrega: components["schemas"]["Entrega"];
+            /** @description Até 300 leituras, da mais antiga à mais recente */
+            trajeto: components["schemas"]["Leitura"][];
+        };
+        Veiculo: {
+            id: string;
+            /**
+             * @description OFFLINE é publicado pelo broker (Last Will) quando o veículo cai sem avisar
+             * @enum {string}
+             */
+            status: "ONLINE" | "OFFLINE";
+            /** Format: date-time */
+            atualizadoEm: string;
         };
     };
     responses: {
@@ -1040,6 +1181,36 @@ export interface operations {
             409: components["responses"]["Conflito"];
         };
     };
+    importarProdutos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    arquivo: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Relatório da importação */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultadoImportacao"];
+                };
+            };
+            400: components["responses"]["DadosInvalidos"];
+            401: components["responses"]["NaoAutenticado"];
+            403: components["responses"]["SemPermissao"];
+        };
+    };
     buscarProduto: {
         parameters: {
             query?: never;
@@ -1429,13 +1600,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Configuração atual */
+            /** @description Estado atual */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ConfiguracaoGatewayMock"];
+                    "application/json": components["schemas"]["EstadoGatewayMock"];
                 };
             };
             401: components["responses"]["NaoAutenticado"];
@@ -1455,16 +1626,72 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Configuração aplicada */
+            /** @description Modo aplicado */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ConfiguracaoGatewayMock"];
+                    "application/json": components["schemas"]["EstadoGatewayMock"];
                 };
             };
             400: components["responses"]["DadosInvalidos"];
+            401: components["responses"]["NaoAutenticado"];
+            403: components["responses"]["SemPermissao"];
+            /** @description O gateway simulado não respondeu */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erro"];
+                };
+            };
+        };
+    };
+    rastrearEntrega: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pedidoId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Entrega e trajeto */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rastreio"];
+                };
+            };
+            401: components["responses"]["NaoAutenticado"];
+            403: components["responses"]["SemPermissao"];
+            404: components["responses"]["NaoEncontrado"];
+        };
+    };
+    listarVeiculos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Veículos */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Veiculo"][];
+                };
+            };
             401: components["responses"]["NaoAutenticado"];
             403: components["responses"]["SemPermissao"];
         };

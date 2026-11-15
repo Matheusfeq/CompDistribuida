@@ -22,6 +22,7 @@ spec:
             - name: DB_PASSWORD
               valueFrom: { secretKeyRef: { name: db-senhas, key: pagamentos } }
             - { name: KAFKA_BOOTSTRAP_SERVERS, value: "kafka:9092" }
+            - { name: GATEWAY_PAGAMENTO_URL, value: "http://gateway-pagamento:8087" }
             - { name: JWT_PUBLIC_KEY, value: "file:/keys/jwt-public.pem" }
           volumeMounts:
             - { name: chave-publica, mountPath: /keys/jwt-public.pem, subPath: jwt-public.pem, readOnly: true }

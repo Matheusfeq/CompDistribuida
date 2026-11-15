@@ -57,3 +57,29 @@ _Evitar_: Alocação, retenção
 **Transação de Pagamento**:
 Registro de cobrança ou reembolso do valor total de um Pedido junto ao processador de pagamentos.
 _Evitar_: Fatura, boleto, cobrança
+
+**Gateway de Pagamento**:
+Processador de pagamentos externo ao DistriCommerce, chamado pelo serviço de Pagamentos para aprovar ou recusar a cobrança de uma Transação de Pagamento. Neste projeto é simulado.
+_Evitar_: Adquirente, maquininha
+
+**Tentativa de Cobrança**:
+Chamada ao Gateway de Pagamento para uma Transação de Pagamento pendente. Falhas técnicas geram nova tentativa com espera crescente, até o limite que recusa a transação.
+_Evitar_: Retry de pagamento, reprocessamento
+
+### Logística
+
+**Entrega**:
+Transporte de um Pedido enviado até o Endereço de Entrega, feito por um Veículo e acompanhado pelo Cliente até a confirmação de chegada.
+_Evitar_: Remessa, frete (Frete é o valor cobrado)
+
+**Veículo**:
+Caminhão de entrega com dispositivo IoT que recebe Despachos e informa sua posição e situação (online ou offline).
+_Evitar_: Motorista, entregador, dispositivo
+
+**Despacho**:
+Ordem enviada a um Veículo para iniciar a Entrega de um Pedido.
+_Evitar_: Rota, ordem de serviço
+
+**Leitura**:
+Registro de telemetria enviado por um Veículo durante a Entrega, com posição geográfica, temperatura do baú e horário.
+_Evitar_: Ping, sinal, evento de GPS

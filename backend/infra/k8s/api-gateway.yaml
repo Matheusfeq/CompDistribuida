@@ -23,6 +23,7 @@ spec:
             - { name: PEDIDOS_URL, value: "http://pedidos:8083" }
             - { name: ESTOQUE_URL, value: "http://estoque:8084" }
             - { name: PAGAMENTOS_URL, value: "http://pagamentos:8085" }
+            - { name: LOGISTICA_URL, value: "http://logistica:8086" }
             - { name: JWT_PUBLIC_KEY, value: "file:/keys/jwt-public.pem" }
           volumeMounts:
             - { name: chave-publica, mountPath: /keys/jwt-public.pem, subPath: jwt-public.pem, readOnly: true }

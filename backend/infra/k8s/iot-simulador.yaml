@@ -1,0 +1,26 @@
+# Caminhões de entrega simulados (dispositivos IoT falando MQTT com o broker mosquitto).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: iot-simulador
+  namespace: districommerce
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: iot-simulador }
+  template:
+    metadata:
+      labels: { app: iot-simulador }
+    spec:
+      containers:
+        - name: iot-simulador
+          image: districommerce/iot-simulador:0.1
+          imagePullPolicy: Never
+          env:
+            - { name: MQTT_HOST, value: "mosquitto" }
+            - { name: VEICULOS, value: "caminhao-01,caminhao-02,caminhao-03" }
+            - { name: DURACAO_ENTREGA_S, value: "60" }
+            - { name: INTERVALO_TELEMETRIA_S, value: "2" }
+          resources:
+            requests: { cpu: 20m, memory: 32Mi }
+            limits: { memory: 96Mi }

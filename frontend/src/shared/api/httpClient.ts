@@ -32,8 +32,10 @@ interface RequestOptions extends Omit<RequestInit, 'body'> {
 export async function httpRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { body, authenticated = false, retries = 0, headers: customHeaders, ...rest } = options;
 
+  // Upload (FormData): o navegador define o Content-Type multipart com o boundary sozinho
+  const ehUpload = body instanceof FormData;
   const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
+    ...(ehUpload ? {} : { 'Content-Type': 'application/json' }),
     ...(customHeaders as Record<string, string>),
   };
 
@@ -52,7 +54,7 @@ export async function httpRequest<T>(path: string, options: RequestOptions = {})
         ...rest,
         method,
         headers,
-        body: body !== undefined ? JSON.stringify(body) : undefined,
+        body: ehUpload ? body : body !== undefined ? JSON.stringify(body) : undefined,
       });
 
       if (!response.ok) {

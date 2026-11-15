@@ -1,0 +1,52 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: logistica
+  namespace: districommerce
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: logistica }
+  template:
+    metadata:
+      labels: { app: logistica }
+    spec:
+      containers:
+        - name: logistica
+          image: districommerce/logistica:0.1
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8086
+          env:
+            - { name: DB_URL, value: "jdbc:postgresql://postgres:5432/districommerce" }
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: db-senhas, key: logistica } }
+            - { name: KAFKA_BOOTSTRAP_SERVERS, value: "kafka:9092" }
+            - { name: MQTT_URL, value: "tcp://mosquitto:1883" }
+            - { name: JWT_PUBLIC_KEY, value: "file:/keys/jwt-public.pem" }
+          volumeMounts:
+            - { name: chave-publica, mountPath: /keys/jwt-public.pem, subPath: jwt-public.pem, readOnly: true }
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 512Mi }
+          startupProbe:
+            httpGet: { path: /actuator/health/liveness, port: 8086 }
+            periodSeconds: 5
+            failureThreshold: 30
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: 8086 }
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: 8086 }
+      volumes:
+        - name: chave-publica
+          secret: { secretName: jwt-publica }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: logistica
+  namespace: districommerce
+spec:
+  selector: { app: logistica }
+  ports:
+    - port: 8086

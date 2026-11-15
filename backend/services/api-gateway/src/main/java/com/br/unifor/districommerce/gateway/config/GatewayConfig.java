@@ -35,7 +35,7 @@ public class GatewayConfig {
                         .requestMatchers("/actuator/health/**", "/error").permitAll()
                         .requestMatchers("/auth/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/produtos/**", "/categorias/**", "/estoque/**", "/pedidos/frete").permitAll()
-                        .requestMatchers("/admin/**", "/pagamentos/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/admin/**", "/pagamentos/admin/**", "/logistica/admin/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/produtos/**", "/categorias/**", "/estoque/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/produtos/**", "/categorias/**", "/estoque/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/produtos/**", "/categorias/**", "/estoque/**").hasRole("ADMIN")
@@ -95,6 +95,14 @@ public class GatewayConfig {
         return route("pagamentos")
                 .route(path("/pagamentos/**"), http())
                 .before(uri(pagamentosUrl))
+                .build();
+    }
+
+    @Bean
+    public RouterFunction<ServerResponse> logisticaRoutes(@Value("${gateway.logistica-url}") String logisticaUrl) {
+        return route("logistica")
+                .route(path("/logistica/**"), http())
+                .before(uri(logisticaUrl))
                 .build();
     }
 }

@@ -50,3 +50,5 @@ export function resolverPrecoAplicado(
 export function formatarMoeda(valor: number): string {
   return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 }
+
+export type ResultadoImportacao = components['schemas']['ResultadoImportacao'];

@@ -5,12 +5,12 @@ import {
   ItemEstoque,
   Produto,
   ProdutoEntrada,
+  ResultadoImportacao,
 } from '../../../shared/model/catalog';
-import type { components } from '../../../shared/model/contrato';
-import { Pedido, Transacao } from '../../../shared/model/order';
+import { Veiculo } from '../../../shared/model/logistics';
+import { EstadoGatewayMock, ModoGateway, Pedido, Transacao } from '../../../shared/model/order';
 
 export type SalvarProdutoInput = ProdutoEntrada;
-type ConfiguracaoGatewayMock = components['schemas']['ConfiguracaoGatewayMock'];
 
 export const adminApi = {
   criarProduto: (payload: SalvarProdutoInput) =>
@@ -26,6 +26,16 @@ export const adminApi = {
       body: payload,
       authenticated: true,
     }),
+
+  importarProdutos: (arquivo: File) => {
+    const formulario = new FormData();
+    formulario.append('arquivo', arquivo);
+    return httpRequest<ResultadoImportacao>('/produtos/importacao', {
+      method: 'POST',
+      body: formulario,
+      authenticated: true,
+    });
+  },
 
   desativarProduto: (id: string) =>
     httpRequest<void>(`/produtos/${id}`, {
@@ -77,14 +87,19 @@ export const adminApi = {
     }),
 
   consultarGatewayMock: () =>
-    httpRequest<ConfiguracaoGatewayMock>('/pagamentos/admin/mock', {
+    httpRequest<EstadoGatewayMock>('/pagamentos/admin/mock', {
       authenticated: true,
     }),
 
-  configurarGatewayMock: (aprovar: boolean) =>
-    httpRequest<ConfiguracaoGatewayMock>('/pagamentos/admin/mock', {
+  configurarGatewayMock: (modo: ModoGateway) =>
+    httpRequest<EstadoGatewayMock>('/pagamentos/admin/mock', {
       method: 'POST',
-      body: { aprovar },
+      body: { modo },
+      authenticated: true,
+    }),
+
+  listarVeiculos: () =>
+    httpRequest<Veiculo[]>('/logistica/admin/veiculos', {
       authenticated: true,
     }),
 };

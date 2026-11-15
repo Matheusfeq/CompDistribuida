@@ -41,13 +41,44 @@ pedidos:
   produtos-url: ${PRODUTOS_URL:http://localhost:8082}
   timeout-minutos: ${PEDIDO_TIMEOUT_MINUTOS:20}
 
+# Pedidos -> Produtos (ProdutoClient). Ver docs/decisoes.md, E.2.
+resilience4j:
+  circuitbreaker:
+    instances:
+      produtos:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50              # abre com 50% de falha nas últimas 10 chamadas
+        wait-duration-in-open-state: 15s        # fica aberto 15s antes de testar de novo
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
+        register-health-indicator: true
+        ignore-exceptions:                      # erro de negócio não é falha do catálogo
+          - org.springframework.web.server.ResponseStatusException
+          - org.springframework.web.client.HttpClientErrorException
+  retry:
+    instances:
+      produtos:
+        max-attempts: 3
+        wait-duration: 300ms
+        enable-exponential-backoff: true
+        exponential-backoff-multiplier: 2       # 300ms, 600ms
+        retry-exceptions:                       # só falha técnica: timeout, conexão recusada, 5xx
+          - org.springframework.web.client.ResourceAccessException
+          - org.springframework.web.client.HttpServerErrorException
+
 management:
   endpoints:
     web:
       exposure:
-        include: health
+        include: health,circuitbreakers,circuitbreakerevents
+  health:
+    circuitbreakers:
+      enabled: true
   endpoint:
     health:
+      show-details: always
       probes:
         enabled: true
       group:

@@ -1,10 +1,10 @@
 package com.br.unifor.districommerce.pagamentos.controller;
 
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
-import com.br.unifor.districommerce.pagamentos.model.MockConfigRequest;
+import com.br.unifor.districommerce.pagamentos.model.ConfigGatewayRequest;
+import com.br.unifor.districommerce.pagamentos.model.EstadoGateway;
 import com.br.unifor.districommerce.pagamentos.model.Transacao;
 import com.br.unifor.districommerce.pagamentos.services.PagamentoService;
 import jakarta.validation.Valid;
@@ -33,14 +33,14 @@ public class PagamentoController {
         return pagamentoService.listarTodas();
     }
 
+    // Modo do gateway simulado + estado do circuito Pagamentos -> Gateway
     @GetMapping("/admin/mock")
-    public Map<String, Boolean> consultarMock() {
-        return Map.of("aprovar", pagamentoService.isMockAprovar());
+    public EstadoGateway consultarGateway() {
+        return pagamentoService.consultarGateway();
     }
 
     @PostMapping("/admin/mock")
-    public Map<String, Boolean> configurarMock(@Valid @RequestBody MockConfigRequest request) {
-        pagamentoService.setMockAprovar(request.aprovar());
-        return Map.of("aprovar", pagamentoService.isMockAprovar());
+    public EstadoGateway configurarGateway(@Valid @RequestBody ConfigGatewayRequest request) {
+        return pagamentoService.configurarGateway(request.modo());
     }
 }

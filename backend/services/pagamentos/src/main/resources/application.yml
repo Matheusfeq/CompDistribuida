@@ -38,15 +38,36 @@ spring:
           authority-prefix: ROLE_
 
 pagamentos:
-  mock-aprovar: ${MOCK_GATEWAY_APROVAR:true}
+  gateway-url: ${GATEWAY_PAGAMENTO_URL:http://localhost:8087}
+  max-tentativas: 5   # falhas técnicas seguidas até desistir (GATEWAY_INDISPONIVEL)
+
+# Pagamentos -> Gateway externo (GatewayPagamentoClient). Ver docs/decisoes.md, E.3.
+resilience4j:
+  circuitbreaker:
+    instances:
+      gateway-pagamento:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 6
+        minimum-number-of-calls: 3
+        failure-rate-threshold: 50              # abre com metade das últimas chamadas falhando
+        wait-duration-in-open-state: 20s
+        permitted-number-of-calls-in-half-open-state: 2
+        automatic-transition-from-open-to-half-open-enabled: true
+        register-health-indicator: true
+        ignore-exceptions:                      # 4xx é erro nosso (requisição), não do gateway
+          - org.springframework.web.client.HttpClientErrorException
 
 management:
   endpoints:
     web:
       exposure:
-        include: health
+        include: health,circuitbreakers,circuitbreakerevents
+  health:
+    circuitbreakers:
+      enabled: true
   endpoint:
     health:
+      show-details: always
       probes:
         enabled: true
       group:

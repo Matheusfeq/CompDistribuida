@@ -11,6 +11,7 @@ stringData:
   pedidos: pedidos_dev
   estoque: estoque_dev
   pagamentos: pagamentos_dev
+  logistica: logistica_dev
 ---
 apiVersion: apps/v1
 kind: StatefulSet
@@ -47,6 +48,8 @@ spec:
               valueFrom: { secretKeyRef: { name: db-senhas, key: estoque } }
             - name: PAGAMENTOS_DB_PASSWORD
               valueFrom: { secretKeyRef: { name: db-senhas, key: pagamentos } }
+            - name: LOGISTICA_DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: db-senhas, key: logistica } }
           readinessProbe:
             exec:
               command: ["pg_isready", "-U", "postgres", "-d", "districommerce"]
