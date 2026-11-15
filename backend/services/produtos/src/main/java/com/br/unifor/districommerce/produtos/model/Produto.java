@@ -35,7 +35,9 @@ public class Produto {
 
     @Id
     private UUID id;
+    // Código único definido na criação; nunca é alterado depois
     @NotBlank
+    @Column(updatable = false)
     private String sku;
     @NotBlank
     private String nome;

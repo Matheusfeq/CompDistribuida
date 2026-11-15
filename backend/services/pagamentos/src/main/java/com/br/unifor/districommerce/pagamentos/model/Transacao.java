@@ -26,7 +26,9 @@ public class Transacao {
     private BigDecimal valor;
     private String gatewayId;
     private String status; // PENDENTE, APROVADO, RECUSADO, REEMBOLSADO
-    private int tentativas = 1;
+    private String motivo; // RECUSADO_PELO_GATEWAY, GATEWAY_INDISPONIVEL, PEDIDO_CANCELADO
+    private int tentativas = 0; // chamadas ao gateway que chegaram a acontecer
+    private Instant proximaTentativaEm;
 
     @CreationTimestamp
     private Instant criadoEm;

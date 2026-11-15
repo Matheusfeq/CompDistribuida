@@ -5,10 +5,11 @@ import {
   ItemPreco,
   obterPrecoPorTipo,
   Produto,
+  ResultadoImportacao,
   TIPO_ATACADO,
   TIPO_VAREJO,
 } from '../../../shared/model/catalog';
-import { StatusPedido, StatusTransacao } from '../../../shared/model/order';
+import { ModoGateway, StatusPedido, StatusTransacao } from '../../../shared/model/order';
 import { useSession } from '../../../shared/state/session';
 import { useToast } from '../../../shared/state/toast';
 import { adminApi } from '../api/adminApi';
@@ -46,6 +47,10 @@ export function useAdmin({ secaoAtiva, onNavegarSecao }: UseAdminOptions) {
   const [precoAtacadoForm, setPrecoAtacadoForm] = useState('');
   const [estoqueInicialForm, setEstoqueInicialForm] = useState('30');
   const [salvandoProduto, setSalvandoProduto] = useState(false);
+
+  // Carga de produtos por CSV
+  const [importandoCsv, setImportandoCsv] = useState(false);
+  const [resultadoImportacao, setResultadoImportacao] = useState<ResultadoImportacao | null>(null);
 
   const [buscaItemAdmin, setBuscaItemAdmin] = useState('');
   const [filtroCatAdmin, setFiltroCatAdmin] = useState('');
@@ -91,10 +96,17 @@ export function useAdmin({ secaoAtiva, onNavegarSecao }: UseAdminOptions) {
     { enabled: ehAdmin, refetchIntervalMs: 4000 }
   );
 
+  // Polling curto: o estado do circuito muda sozinho (OPEN -> HALF_OPEN -> CLOSED)
   const { data: mockStatus, refetch: recarregarMock } = useServerQuery(
     'admin:gateway-mock',
     () => adminApi.consultarGatewayMock(),
-    { enabled: ehAdmin }
+    { enabled: ehAdmin, refetchIntervalMs: 3000 }
+  );
+
+  const { data: veiculosFrota } = useServerQuery(
+    'admin:veiculos',
+    () => adminApi.listarVeiculos().catch(() => []),
+    { enabled: ehAdmin, refetchIntervalMs: 4000 }
   );
 
   const estoqueMap = useMemo(() => {
@@ -117,7 +129,9 @@ export function useAdmin({ secaoAtiva, onNavegarSecao }: UseAdminOptions) {
   const categorias = dadosCatalogo?.categorias ?? [];
   const listaPedidos = pedidosAdmin ?? [];
   const listaTransacoes = transacoesAdmin ?? [];
-  const aprovarMock = mockStatus?.aprovar ?? true;
+  const modoGateway = mockStatus?.modo ?? null;
+  const circuitoGateway = mockStatus?.circuito ?? null;
+  const veiculos = veiculosFrota ?? [];
 
   // Métricas consolidadas do Dashboard de Vendas
   const metricas = useMemo(() => {
@@ -337,19 +351,32 @@ export function useAdmin({ secaoAtiva, onNavegarSecao }: UseAdminOptions) {
     }
   };
 
-  const alternarGatewayMock = async () => {
+  const configurarModoGateway = async (modo: ModoGateway) => {
     try {
-      const novoEstado = !aprovarMock;
-      await adminApi.configurarGatewayMock(novoEstado);
+      await adminApi.configurarGatewayMock(modo);
       await recarregarMock();
-      mostrarAviso(
-        novoEstado ? 'ok' : 'erro',
-        novoEstado
-          ? 'Gateway simulado configurado para APROVAR pagamentos.'
-          : 'Gateway simulado configurado para RECUSAR pagamentos (teste de compensação Saga).'
-      );
+      mostrarAviso(modo === 'APROVAR' ? 'ok' : 'erro', `Gateway simulado no modo ${modo}.`);
     } catch (err: unknown) {
       mostrarAviso('erro', err instanceof Error ? err.message : 'Erro ao alterar gateway mock');
+    }
+  };
+
+  const importarCsv = async (arquivo: File) => {
+    setImportandoCsv(true);
+    setResultadoImportacao(null);
+    try {
+      const resultado = await adminApi.importarProdutos(arquivo);
+      setResultadoImportacao(resultado);
+      await recarregarCatalogo();
+      mostrarAviso(
+        resultado.erros.length === 0 ? 'ok' : 'erro',
+        `${resultado.criados} de ${resultado.total} produtos importados` +
+          (resultado.erros.length > 0 ? ` (${resultado.erros.length} com erro)` : '.')
+      );
+    } catch (err: unknown) {
+      mostrarAviso('erro', err instanceof Error ? err.message : 'Erro ao importar CSV');
+    } finally {
+      setImportandoCsv(false);
     }
   };
 
@@ -365,7 +392,9 @@ export function useAdmin({ secaoAtiva, onNavegarSecao }: UseAdminOptions) {
     categoriasMap,
     listaPedidos,
     listaTransacoes,
-    aprovarMock,
+    modoGateway,
+    circuitoGateway,
+    veiculos,
     metricas,
     produtosFiltrados,
     pedidosFiltrados,
@@ -393,6 +422,10 @@ export function useAdmin({ secaoAtiva, onNavegarSecao }: UseAdminOptions) {
     estoqueInicialForm,
     setEstoqueInicialForm,
     salvandoProduto,
+    importandoCsv,
+    resultadoImportacao,
+    setResultadoImportacao,
+    importarCsv,
     buscaItemAdmin,
     setBuscaItemAdmin,
     filtroCatAdmin,
@@ -420,6 +453,6 @@ export function useAdmin({ secaoAtiva, onNavegarSecao }: UseAdminOptions) {
     salvarEstoqueRapido,
     despacharPedido,
     confirmarEntregaPedido,
-    alternarGatewayMock,
+    configurarModoGateway,
   };
 }

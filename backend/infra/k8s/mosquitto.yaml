@@ -1,0 +1,55 @@
+# Broker MQTT dos veículos (IoT). Mesma configuração do docker compose (backend/infra/mosquitto/mosquitto.conf).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mosquitto-config
+  namespace: districommerce
+data:
+  mosquitto.conf: |
+    listener 1883
+    allow_anonymous true
+    persistence true
+    persistence_location /mosquitto/data/
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mosquitto
+  namespace: districommerce
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: mosquitto }
+  template:
+    metadata:
+      labels: { app: mosquitto }
+    spec:
+      containers:
+        - name: mosquitto
+          image: eclipse-mosquitto:2.0.20
+          ports:
+            - containerPort: 1883
+          volumeMounts:
+            - { name: config, mountPath: /mosquitto/config/mosquitto.conf, subPath: mosquitto.conf, readOnly: true }
+            - { name: dados, mountPath: /mosquitto/data }
+          resources:
+            requests: { cpu: 20m, memory: 32Mi }
+            limits: { memory: 128Mi }
+          readinessProbe:
+            tcpSocket: { port: 1883 }
+            periodSeconds: 5
+      volumes:
+        - name: config
+          configMap: { name: mosquitto-config }
+        - name: dados
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mosquitto
+  namespace: districommerce
+spec:
+  selector: { app: mosquitto }
+  ports:
+    - port: 1883

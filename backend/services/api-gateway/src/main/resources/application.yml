@@ -6,6 +6,18 @@ server:
 spring:
   application:
     name: api-gateway
+  # O gateway só repassa o corpo; sem isso ele consumiria o upload (CSV de produtos) antes de encaminhar
+  servlet:
+    multipart:
+      enabled: false
+  # Sem isso, um serviço fora do ar prende a requisição por ~60s no gateway
+  cloud:
+    gateway:
+      server:
+        webmvc:
+          http-client:
+            connect-timeout: 2s
+            read-timeout: 15s
   security:
     oauth2:
       resourceserver:
@@ -20,6 +32,7 @@ gateway:
   pedidos-url: ${PEDIDOS_URL:http://localhost:8083}
   estoque-url: ${ESTOQUE_URL:http://localhost:8084}
   pagamentos-url: ${PAGAMENTOS_URL:http://localhost:8085}
+  logistica-url: ${LOGISTICA_URL:http://localhost:8086}
 
 management:
   endpoints:

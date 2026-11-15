@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { formatarMoeda, TIPO_ATACADO } from '../../../shared/model/catalog';
 import {
   Badge,
@@ -7,6 +7,7 @@ import {
   ProductImage,
   statusPedidoInfo,
 } from '../../../shared/ui/primitives';
+import { RastreioEntrega } from '../components/RastreioEntrega';
 import { useOrders } from '../hooks/useOrders';
 
 type OrdersPageProps = {
@@ -19,6 +20,7 @@ export const OrdersPage: React.FC<OrdersPageProps> = ({
   onIrParaConta,
 }) => {
   const { autenticado, listaPedidos, imagensCatalogo, carregandoInicial } = useOrders();
+  const [rastreioAberto, setRastreioAberto] = useState<string | null>(null);
 
   if (!autenticado) {
     return (
@@ -80,12 +82,31 @@ export const OrdersPage: React.FC<OrdersPageProps> = ({
               <div className="p-5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <Badge variant={st.variant}>{st.label}</Badge>
-                  {pedido.codigoRastreio && (
-                    <span className="text-xs text-ink-secondary">
-                      Rastreio: <strong>{pedido.codigoRastreio}</strong>
-                    </span>
-                  )}
+                  <div className="flex items-center gap-3">
+                    {pedido.codigoRastreio && (
+                      <span className="text-xs text-ink-secondary">
+                        Rastreio: <strong>{pedido.codigoRastreio}</strong>
+                      </span>
+                    )}
+                    {(pedido.status === 'ENVIADO' || pedido.status === 'ENTREGUE') && (
+                      <Button
+                        size="sm"
+                        variant={rastreioAberto === pedido.id ? 'primary' : 'secondary'}
+                        onClick={() =>
+                          setRastreioAberto(rastreioAberto === pedido.id ? null : pedido.id)
+                        }
+                      >
+                        {rastreioAberto === pedido.id ? 'Fechar rastreio' : 'Acompanhar entrega'}
+                      </Button>
+                    )}
+                  </div>
                 </div>
+
+                {rastreioAberto === pedido.id && (
+                  <div className="p-3 rounded-md border border-border-subtle">
+                    <RastreioEntrega pedidoId={pedido.id} />
+                  </div>
+                )}
 
                 {pedido.motivoCancelamento && (
                   <p className="text-xs text-danger-text">

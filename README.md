@@ -3,6 +3,7 @@
 E-commerce distribuído da disciplina de Sistemas Distribuídos (Varejo & Atacado).
 - **Fase 1 (Semanas 1 e 2)**: serviços de **Usuários** e **Produtos** em Java 21 + Spring Boot, PostgreSQL, Docker e Kubernetes (minikube).
 - **Fase 2 (Semanas 3 e 4)**: evolução do **Catálogo de Preços** (`1 = VAREJO`, `2 = ATACADO` + `qt_atacado`), **API Gateway** (`:8080`), serviços da Saga coreografada via **Apache Kafka** (**Pedidos**, **Estoque**, **Pagamentos**) e **Frontend** básico em React + Vite + Tailwind (`:3000`).
+- **Fase 3 (Semanas 5 e 6)**: **Circuit Breaker e resiliência** (Resilience4j em `Pedidos → Produtos` e `Pagamentos → Gateway`, retry com DLT e idempotência nos consumidores Kafka), **pagamento assíncrono** com gateway externo simulado e **logística com IoT via MQTT** (serviço `logistica`, broker Mosquitto e caminhões simulados). No catálogo: carga de produtos por CSV e SKU imutável. Ver [docs/decisoes.md, parte E](docs/decisoes.md).
 
 Documentação:
 - Glossário do domínio: [GLOSSARY.md](GLOSSARY.md)
@@ -25,9 +26,13 @@ backend/
     produtos/     catálogo de produtos, categorias e preços (1/2)     porta 8082
     pedidos/      checkout, cálculo Varejo/Atacado, frete e Saga      porta 8083
     estoque/      saldo por produto e reservas com TTL                porta 8084
-    pagamentos/   processamento de cobrança/reembolso (gateway mock)  porta 8085
+    pagamentos/   cobrança assíncrona (worker + circuit breaker) e reembolso  porta 8085
+    logistica/    entregas: ponte Kafka <-> MQTT com os veículos IoT  porta 8086
+    gateway-pagamento/  gateway de pagamento externo simulado     porta 8087
+  iot-simulador/  caminhões de entrega simulados (Python + MQTT)
   infra/
     postgres/init.sh   cria um usuário e um schema isolado por serviço
+    mosquitto/         configuração do broker MQTT                porta 1883
     k8s/               manifests do minikube
   scripts/        k8s-deploy.sh
 frontend/         SPA React + Vite + Tailwind + clsx                  porta 3000
@@ -57,9 +62,21 @@ docker compose --env-file .env.local down -v
 docker compose --env-file .env.local up -d --build
 ```
 
+Se estiver atualizando a partir do volume das Semanas 3 e 4 e quiser **manter os dados**, crie só o schema novo da Logística antes de subir o resto:
+
+```bash
+docker compose --env-file .env.local up -d postgres
+docker compose --env-file .env.local exec -T postgres psql -U postgres -d districommerce \
+  -c "CREATE ROLE logistica_svc LOGIN PASSWORD 'logistica_dev'" \
+  -c "CREATE SCHEMA logistica AUTHORIZATION logistica_svc"
+docker compose --env-file .env.local up -d --build
+```
+
 - **Frontend**: `http://localhost:3000`
 - **API Gateway**: `http://localhost:8080`
-- **Kafka UI**: `http://localhost:8090`. Em *Topics*, abra `pedidos-events`, `estoque-events` ou `pagamentos-events` e veja em *Messages* cada evento da Saga com o JSON completo.
+- **Kafka UI**: `http://localhost:8090`. Em *Topics*, abra `pedidos-events`, `estoque-events`, `pagamentos-events` ou `logistica-events` e veja em *Messages* cada evento da Saga com o JSON completo. Mensagens que falharam 3 vezes ficam nos tópicos `<tópico>-dlt`.
+- **Circuit breakers**: `http://localhost:8083/actuator/circuitbreakers` (Pedidos → Produtos) e `http://localhost:8085/actuator/circuitbreakers` (Pagamentos → Gateway). O estado do segundo também aparece em *Admin → Gerenciar Pagamentos*.
+- **MQTT**: broker em `localhost:1883`. Para ver os caminhões ao vivo: `docker compose exec mosquitto mosquitto_sub -t 'districommerce/veiculos/#' -v`.
 - **ADMIN inicial**: `admin@districommerce.com` / `admin12345`
 - **CLIENTE inicial**: `cliente@districommerce.com` / `cliente12345` (já com endereço padrão cadastrado)
 
@@ -76,4 +93,17 @@ docker compose --env-file .env.local up -d --build
 | GET | `/pedidos/frete?cep=60115000` | público |
 | POST / GET | `/pedidos`, `/pedidos/{id}` | logado |
 | GET / POST | `/admin/pedidos`, `/admin/pedidos/{id}/envio`, `/admin/pedidos/{id}/entrega` | ADMIN |
-| GET / POST | `/pagamentos/admin/mock` | ADMIN |
+| POST | `/produtos/importacao` (CSV, `multipart/form-data`) | ADMIN |
+| GET / POST | `/pagamentos/admin/mock` (modo do gateway e estado do circuito) | ADMIN |
+| GET | `/logistica/entregas/{pedidoId}` | dono do pedido ou ADMIN |
+| GET | `/logistica/admin/veiculos` | ADMIN |
+
+## Demonstração das Semanas 5 e 6
+
+1. **Pagamento assíncrono**: faça um pedido. Ele aparece como *Processando compra* e vira *Pagamento aprovado* alguns segundos depois, quando o worker de Pagamentos recebe a resposta do gateway.
+2. **Circuit breaker no pagamento**: em *Admin → Gerenciar Pagamentos*, escolha **Fora do ar** e faça 2 ou 3 pedidos. O circuito vai para `OPEN` e as transações ficam `PENDENTE` sem chamar o gateway. Volte para **Aprovar**: depois de 20s o circuito passa para `HALF_OPEN` e `CLOSED`, e as cobranças pendentes são aprovadas sozinhas.
+3. **Circuit breaker no checkout**: `docker compose stop produtos` e tente comprar. As primeiras tentativas esperam o retry; depois o checkout responde 503 na hora. `docker compose start produtos` e, 15s depois, o checkout volta.
+4. **IoT**: em *Gerenciar Pedidos*, despache um pedido pago. Em *Minhas compras*, clique em *Acompanhar entrega* e veja o caminhão andar. Em cerca de 60s ele confirma a entrega e o pedido vira *Entregue* sem clique do admin.
+5. **Last Will**: `docker compose kill iot-simulador`. Em *Gerenciar Pedidos*, a frota fica `OFFLINE`. `docker compose start iot-simulador` traz de volta.
+6. **DLT**: publique uma mensagem inválida em `pedidos-events` pelo Kafka UI. Ela aparece em `pedidos-events-dlt`, com o motivo nos headers.
+7. **Carga por CSV**: em *Gerenciar Itens*, *Baixar modelo CSV* e depois *Importar CSV*. As linhas com erro voltam num relatório com o número da linha e o motivo.

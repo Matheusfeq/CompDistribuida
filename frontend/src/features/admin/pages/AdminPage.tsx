@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import clsx from 'clsx';
 import {
   formatarMoeda,
@@ -6,7 +6,12 @@ import {
   TIPO_ATACADO,
   TIPO_VAREJO,
 } from '../../../shared/model/catalog';
-import { StatusPedido, StatusTransacao } from '../../../shared/model/order';
+import {
+  EstadoCircuito,
+  ModoGateway,
+  StatusPedido,
+  StatusTransacao,
+} from '../../../shared/model/order';
 import {
   Badge,
   BadgeVariant,
@@ -42,6 +47,26 @@ function statusTransacaoInfo(status: StatusTransacao): { label: string; variant:
   }
 }
 
+const MODOS_GATEWAY: Array<{ modo: ModoGateway; titulo: string; descricao: string }> = [
+  { modo: 'APROVAR', titulo: 'Aprovar', descricao: 'Responde na hora e aprova a cobrança.' },
+  { modo: 'RECUSAR', titulo: 'Recusar', descricao: 'Recusa: PagamentoFalhou cancela o pedido.' },
+  { modo: 'FALHAR', titulo: 'Fora do ar', descricao: 'Responde 503: falha técnica, abre o circuito.' },
+  { modo: 'LENTO', titulo: 'Lento', descricao: 'Demora 5s e estoura o timeout de 3s.' },
+];
+
+function circuitoInfo(circuito: EstadoCircuito | null): { label: string; variant: BadgeVariant } {
+  switch (circuito) {
+    case 'CLOSED':
+      return { label: 'Circuito fechado', variant: 'success' };
+    case 'OPEN':
+      return { label: 'Circuito ABERTO', variant: 'danger' };
+    case 'HALF_OPEN':
+      return { label: 'Circuito meio-aberto', variant: 'amber' };
+    default:
+      return { label: circuito ?? 'Circuito ?', variant: 'neutral' };
+  }
+}
+
 export const AdminPage: React.FC<AdminPageProps> = ({
   secaoAtiva = 'dashboard',
   onNavegarSecao,
@@ -60,7 +85,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     categoriasMap,
     listaPedidos,
     listaTransacoes,
-    aprovarMock,
+    modoGateway,
+    circuitoGateway,
+    veiculos,
     metricas,
     produtosFiltrados,
     pedidosFiltrados,
@@ -88,6 +115,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     estoqueInicialForm,
     setEstoqueInicialForm,
     salvandoProduto,
+    importandoCsv,
+    resultadoImportacao,
+    setResultadoImportacao,
+    importarCsv,
     buscaItemAdmin,
     setBuscaItemAdmin,
     filtroCatAdmin,
@@ -115,8 +146,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     salvarEstoqueRapido,
     despacharPedido,
     confirmarEntregaPedido,
-    alternarGatewayMock,
+    configurarModoGateway,
   } = useAdmin({ secaoAtiva, onNavegarSecao });
+  const inputCsvRef = useRef<HTMLInputElement>(null);
+  const circuito = circuitoInfo(circuitoGateway);
 
   if (!ehAdmin || !usuario) {
     return (
@@ -179,7 +212,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       rotaPath: '/admin/pagamentos',
       titulo: 'Gerenciar Pagamentos',
       subtitulo: 'Transações e Gateway Saga',
-      badge: aprovarMock ? 'ON' : 'RECUSA',
+      badge: circuitoGateway === 'OPEN' ? 'ABERTO' : (modoGateway ?? '?'),
     },
   ];
 
@@ -210,9 +243,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           <div className="flex items-center gap-3 flex-wrap">
             <div className="hidden sm:flex items-center gap-2 px-2.5 py-1 rounded-md bg-white/5 border border-white/10 text-xs">
               <span className="text-white/70">Gateway:</span>
-              <Badge variant={aprovarMock ? 'success' : 'danger'}>
-                {aprovarMock ? 'Aprovando' : 'Recusando'}
+              <Badge variant={modoGateway === 'APROVAR' ? 'success' : 'danger'}>
+                {modoGateway ?? 'sem resposta'}
               </Badge>
+              <Badge variant={circuito.variant}>{circuito.label}</Badge>
             </div>
 
             {onVoltarParaLoja && (
@@ -535,11 +569,72 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                     ← Voltar para a lista de itens
                   </Button>
                 ) : (
-                  <Button variant="accent" onClick={abrirNovoProduto}>
-                    + Adicionar novo item
-                  </Button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <a
+                      href="/modelo-produtos.csv"
+                      download
+                      className="text-xs font-medium text-brand-navy underline underline-offset-2"
+                    >
+                      Baixar modelo CSV
+                    </a>
+                    <input
+                      ref={inputCsvRef}
+                      type="file"
+                      accept=".csv,text/csv"
+                      className="hidden"
+                      onChange={(e) => {
+                        const arquivo = e.target.files?.[0];
+                        e.target.value = ''; // permite reenviar o mesmo arquivo depois de corrigir
+                        if (arquivo) void importarCsv(arquivo);
+                      }}
+                    />
+                    <Button
+                      variant="secondary"
+                      disabled={importandoCsv}
+                      onClick={() => inputCsvRef.current?.click()}
+                    >
+                      {importandoCsv ? 'Importando…' : 'Importar CSV'}
+                    </Button>
+                    <Button variant="accent" onClick={abrirNovoProduto}>
+                      + Adicionar novo item
+                    </Button>
+                  </div>
                 )}
               </div>
+
+              {/* Relatório da última carga por CSV */}
+              {resultadoImportacao && (
+                <Card className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-sm font-bold text-brand-black">Importação por CSV</h3>
+                      <Badge variant="success">{resultadoImportacao.criados} criados</Badge>
+                      {resultadoImportacao.erros.length > 0 && (
+                        <Badge variant="danger">{resultadoImportacao.erros.length} com erro</Badge>
+                      )}
+                      <span className="text-xs text-ink-muted">
+                        de {resultadoImportacao.total} linhas
+                      </span>
+                    </div>
+                    <Button variant="secondary" size="sm" onClick={() => setResultadoImportacao(null)}>
+                      Fechar
+                    </Button>
+                  </div>
+                  {resultadoImportacao.erros.length > 0 && (
+                    <div className="max-h-56 overflow-y-auto divide-y divide-border-subtle text-xs">
+                      {resultadoImportacao.erros.map((erro) => (
+                        <div key={`${erro.linha}-${erro.sku}`} className="py-1.5 flex gap-3">
+                          <span className="font-mono text-ink-muted w-16 shrink-0">
+                            linha {erro.linha}
+                          </span>
+                          <span className="font-mono w-32 shrink-0 truncate">{erro.sku || '—'}</span>
+                          <span className="text-danger-text">{erro.mensagem}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </Card>
+              )}
 
               {/* Formulário de Criação ou Edição (exibido ao clicar em "+ Adicionar novo item" ou "Editar") */}
               {mostrarFormProduto && (
@@ -568,7 +663,16 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                         placeholder="Ex.: PERIF-010"
                         value={skuForm}
                         onChange={(e) => setSkuForm(e.target.value)}
+                        // Código único: definido na criação e nunca alterado depois
+                        disabled={editandoProdutoId != null}
+                        title={editandoProdutoId ? 'O SKU não pode ser alterado' : undefined}
+                        className={editandoProdutoId ? 'opacity-60 cursor-not-allowed' : undefined}
                       />
+                      {editandoProdutoId && (
+                        <p className="mt-1 text-[11px] text-ink-muted">
+                          Código único: não pode ser alterado.
+                        </p>
+                      )}
                     </div>
 
                     <div className="md:col-span-5">
@@ -863,6 +967,44 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 </Button>
               </div>
 
+              {/* Frota IoT: status vem do MQTT (ONLINE ao conectar, OFFLINE pelo Last Will) */}
+              <Card className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-bold text-brand-black">Frota de entrega (IoT)</h3>
+                    <p className="text-xs text-ink-muted">
+                      Ao despachar, o pedido vai para um caminhão via MQTT; ele envia a posição a
+                      cada 2s e confirma a entrega sozinho ao chegar.
+                    </p>
+                  </div>
+                </div>
+                {veiculos.length === 0 ? (
+                  <p className="text-xs text-ink-muted">
+                    Nenhum veículo conectou ainda (o iot-simulador está rodando?).
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {veiculos.map((v) => (
+                      <div
+                        key={v.id}
+                        className="flex items-center gap-2 px-3 py-1.5 rounded-md border border-border-subtle text-xs"
+                      >
+                        <span
+                          className={clsx(
+                            'w-2 h-2 rounded-full',
+                            v.status === 'ONLINE' ? 'bg-success-text' : 'bg-danger-text'
+                          )}
+                        />
+                        <span className="font-mono font-semibold">{v.id}</span>
+                        <Badge variant={v.status === 'ONLINE' ? 'success' : 'danger'}>
+                          {v.status}
+                        </Badge>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </Card>
+
               <Card className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex flex-wrap gap-1.5">
@@ -990,14 +1132,16 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                           {p.status === 'ENVIADO' && (
                             <div className="flex items-center justify-between gap-2 pt-2 border-t border-border-subtle">
                               <span className="text-ink-secondary">
-                                Código de rastreio: <strong>{p.codigoRastreio}</strong>
+                                Código de rastreio: <strong>{p.codigoRastreio}</strong> • em rota
+                                com veículo IoT, a entrega é confirmada automaticamente
                               </span>
                               <Button
                                 size="sm"
-                                variant="accent"
+                                variant="secondary"
+                                title="Plano B, caso o veículo não confirme"
                                 onClick={() => void confirmarEntregaPedido(p.id)}
                               >
-                                Confirmar entrega ao cliente
+                                Confirmar manualmente
                               </Button>
                             </div>
                           )}
@@ -1029,33 +1173,49 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 </p>
               </div>
 
-              <Card className="flex flex-wrap items-center justify-between gap-4 bg-brand-navy text-white border-brand-navy">
-                <div className="space-y-1 max-w-xl">
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-base font-bold">Simulador do Gateway de Pagamentos</h3>
-                    <Badge variant={aprovarMock ? 'success' : 'danger'}>
-                      {aprovarMock ? 'Aprovando cobranças' : 'Recusando cobranças'}
-                    </Badge>
+              <Card className="space-y-4 bg-brand-navy text-white border-brand-navy">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="space-y-1 max-w-xl">
+                    <h3 className="text-base font-bold">Gateway de pagamento externo (simulado)</h3>
+                    <p className="text-xs text-white/75">
+                      A cobrança é assíncrona: o pedido nasce pendente e um worker chama o gateway.
+                      Falhas técnicas (fora do ar ou lento) são repetidas com espera crescente e, se
+                      se acumularem, o <strong>circuit breaker</strong> abre e as cobranças esperam
+                      sem chamar o gateway.
+                    </p>
                   </div>
-                  <p className="text-xs text-white/75">
-                    Quando configurado para recusar, o microsserviço publica{' '}
-                    <code className="text-brand-amber">PagamentoFalhou</code> no Kafka, acionando a
-                    compensação automática de estoque e o cancelamento do pedido.
-                  </p>
+                  <Badge variant={circuito.variant}>{circuito.label}</Badge>
                 </div>
 
-                <Button
-                  variant={aprovarMock ? 'danger' : 'accent'}
-                  onClick={() => void alternarGatewayMock()}
-                >
-                  {aprovarMock ? 'Simular recusa de pagamentos' : 'Voltar a aprovar pagamentos'}
-                </Button>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                  {MODOS_GATEWAY.map((m) => (
+                    <button
+                      key={m.modo}
+                      type="button"
+                      onClick={() => void configurarModoGateway(m.modo)}
+                      className={clsx(
+                        'text-left rounded-md border px-3 py-2 transition-colors',
+                        modoGateway === m.modo
+                          ? 'border-brand-amber bg-white/10'
+                          : 'border-white/20 hover:bg-white/5'
+                      )}
+                    >
+                      <span className="block text-sm font-semibold">
+                        {m.titulo}
+                        {modoGateway === m.modo && (
+                          <span className="ml-2 text-[11px] text-brand-amber">● ativo</span>
+                        )}
+                      </span>
+                      <span className="block text-[11px] text-white/70">{m.descricao}</span>
+                    </button>
+                  ))}
+                </div>
               </Card>
 
               <Card className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap gap-1.5">
-                    {(['TODOS', 'APROVADO', 'RECUSADO', 'REEMBOLSADO'] as const).map((st) => (
+                    {(['TODOS', 'PENDENTE', 'APROVADO', 'RECUSADO', 'REEMBOLSADO'] as const).map((st) => (
                       <Button
                         key={st}
                         size="sm"
@@ -1093,9 +1253,21 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                               Transação #{t.id.slice(0, 8)} • Pedido #{t.pedidoId.slice(0, 8)}
                             </p>
                             <p className="text-ink-muted">
-                              Gateway ID: {t.gatewayId || 'N/A (recusado)'} •{' '}
+                              Gateway ID: {t.gatewayId || '—'} • {t.tentativas}{' '}
+                              {t.tentativas === 1 ? 'tentativa' : 'tentativas'} •{' '}
                               {new Date(t.criadoEm).toLocaleString('pt-BR')}
                             </p>
+                            {t.status === 'PENDENTE' && t.proximaTentativaEm && (
+                              <p className="text-ink-muted">
+                                Próxima tentativa:{' '}
+                                {new Date(t.proximaTentativaEm).toLocaleTimeString('pt-BR')}
+                              </p>
+                            )}
+                            {t.motivo && (
+                              <p className="text-danger-text">
+                                Motivo: {t.motivo.toLowerCase().replace(/_/g, ' ')}
+                              </p>
+                            )}
                           </div>
 
                           <div className="flex items-center gap-3">

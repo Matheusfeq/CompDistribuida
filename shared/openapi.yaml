@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: DistriCommerce API
-  version: 0.2.0
+  version: 0.3.0
   description: |
     Contrato HTTP entre o frontend e o backend, exposto pelo API Gateway.
     O backend implementa estas rotas e formatos; o frontend gera os tipos a partir deste arquivo
@@ -31,6 +31,8 @@ tags:
     description: Frete, checkout e acompanhamento de pedidos (serviço pedidos)
   - name: pagamentos
     description: Transações e gateway de pagamento simulado (serviço pagamentos)
+  - name: logistica
+    description: Entregas rastreadas por veículos IoT via MQTT (serviço logistica)
 
 paths:
   /auth/cadastro:
@@ -298,6 +300,36 @@ paths:
         '403': { $ref: '#/components/responses/SemPermissao' }
         '409': { $ref: '#/components/responses/Conflito' }
 
+  /produtos/importacao:
+    post:
+      tags: [catalogo]
+      operationId: importarProdutos
+      summary: Carga de produtos por CSV (ADMIN)
+      description: |
+        Arquivo CSV em UTF-8, separado por `;`, com o cabeçalho
+        `sku;nome;descricao;categoria;preco_varejo;preco_atacado;qt_atacado;imagem_url`.
+        Obrigatórias: `sku`, `nome`, `preco_varejo`. `categoria` é o nome de uma categoria existente.
+        Decimal com vírgula ou ponto. Até 1.000 linhas. Cada linha é independente: as válidas são criadas
+        e as inválidas voltam em `erros`. SKU já cadastrado é erro da linha (não atualiza produto).
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [arquivo]
+              properties:
+                arquivo: { type: string, format: binary }
+      responses:
+        '200':
+          description: Relatório da importação
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ResultadoImportacao' }
+        '400': { $ref: '#/components/responses/DadosInvalidos' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+
   /produtos/{id}:
     parameters:
       - $ref: '#/components/parameters/Id'
@@ -317,6 +349,7 @@ paths:
       tags: [catalogo]
       operationId: atualizarProduto
       summary: Substitui os dados e os preços do produto (ADMIN)
+      description: O `sku` é imutável; enviar um SKU diferente do atual responde 400.
       requestBody:
         required: true
         content:
@@ -576,19 +609,19 @@ paths:
     get:
       tags: [pagamentos]
       operationId: consultarGatewayMock
-      summary: Se o gateway simulado está aprovando cobranças (ADMIN)
+      summary: Modo do gateway simulado e estado do circuito Pagamentos -> Gateway (ADMIN)
       responses:
         '200':
-          description: Configuração atual
+          description: Estado atual
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ConfiguracaoGatewayMock' }
+              schema: { $ref: '#/components/schemas/EstadoGatewayMock' }
         '401': { $ref: '#/components/responses/NaoAutenticado' }
         '403': { $ref: '#/components/responses/SemPermissao' }
     post:
       tags: [pagamentos]
       operationId: configurarGatewayMock
-      summary: Liga ou desliga a aprovação do gateway simulado (ADMIN)
+      summary: Troca o modo do gateway simulado (ADMIN)
       requestBody:
         required: true
         content:
@@ -596,11 +629,52 @@ paths:
             schema: { $ref: '#/components/schemas/ConfiguracaoGatewayMock' }
       responses:
         '200':
-          description: Configuração aplicada
+          description: Modo aplicado
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ConfiguracaoGatewayMock' }
+              schema: { $ref: '#/components/schemas/EstadoGatewayMock' }
         '400': { $ref: '#/components/responses/DadosInvalidos' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '502':
+          description: O gateway simulado não respondeu
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Erro' }
+
+  /logistica/entregas/{pedidoId}:
+    get:
+      tags: [logistica]
+      operationId: rastrearEntrega
+      summary: Entrega do pedido e trajeto do veículo (dono do pedido ou ADMIN)
+      parameters:
+        - name: pedidoId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Entrega e trajeto
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Rastreio' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+
+  /logistica/admin/veiculos:
+    get:
+      tags: [logistica]
+      operationId: listarVeiculos
+      summary: Frota IoT e situação de cada veículo (ADMIN)
+      responses:
+        '200':
+          description: Veículos
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Veiculo' }
         '401': { $ref: '#/components/responses/NaoAutenticado' }
         '403': { $ref: '#/components/responses/SemPermissao' }
 
@@ -821,6 +895,22 @@ components:
             totalElements: { type: integer }
             totalPages: { type: integer }
 
+    ResultadoImportacao:
+      type: object
+      required: [total, criados, erros]
+      properties:
+        total: { type: integer, description: Linhas de dados no arquivo (sem o cabeçalho) }
+        criados: { type: integer }
+        erros:
+          type: array
+          items:
+            type: object
+            required: [linha, sku, mensagem]
+            properties:
+              linha: { type: integer, description: Linha no arquivo, contando o cabeçalho como 1 }
+              sku: { type: string }
+              mensagem: { type: string }
+
     # ---------- Estoque ----------
     ItemEstoque:
       type: object
@@ -942,19 +1032,114 @@ components:
 
     Transacao:
       type: object
-      required: [id, pedidoId, valor, gatewayId, status, tentativas, criadoEm, atualizadoEm]
+      description: |
+        Nasce PENDENTE; um worker chama o gateway externo de forma assíncrona.
+        Falha técnica mantém PENDENTE e reagenda (`proximaTentativaEm`); na 5ª vira RECUSADO.
+      required: [id, pedidoId, valor, gatewayId, status, motivo, tentativas, proximaTentativaEm, criadoEm, atualizadoEm]
       properties:
         id: { type: string, format: uuid }
         pedidoId: { type: string, format: uuid }
         valor: { type: number }
         gatewayId: { type: [string, 'null'] }
         status: { $ref: '#/components/schemas/StatusTransacao' }
-        tentativas: { type: integer }
+        motivo:
+          type: [string, 'null']
+          description: RECUSADO_PELO_GATEWAY, GATEWAY_INDISPONIVEL ou PEDIDO_CANCELADO
+        tentativas: { type: integer, description: Chamadas ao gateway que chegaram a acontecer }
+        proximaTentativaEm: { type: [string, 'null'], format: date-time }
         criadoEm: { type: string, format: date-time }
         atualizadoEm: { type: string, format: date-time }
 
+    ModoGateway:
+      type: string
+      enum: [APROVAR, RECUSAR, FALHAR, LENTO]
+      description: |
+        APROVAR e RECUSAR respondem na hora. FALHAR responde 503 e LENTO demora 5s (estoura o timeout):
+        os dois contam como falha técnica e abrem o circuito.
+
+    EstadoCircuito:
+      type: string
+      enum: [CLOSED, OPEN, HALF_OPEN, DISABLED, FORCED_OPEN, METRICS_ONLY]
+
     ConfiguracaoGatewayMock:
       type: object
-      required: [aprovar]
+      required: [modo]
       properties:
-        aprovar: { type: boolean, description: true aprova as cobranças; false recusa (testa a compensação) }
+        modo: { $ref: '#/components/schemas/ModoGateway' }
+
+    EstadoGatewayMock:
+      type: object
+      required: [modo, circuito]
+      properties:
+        modo:
+          oneOf:
+            - { $ref: '#/components/schemas/ModoGateway' }
+            - { type: 'null' }
+          description: '`null` quando o gateway simulado não respondeu'
+        circuito: { $ref: '#/components/schemas/EstadoCircuito' }
+
+    # ---------- Logística ----------
+    StatusEntrega:
+      type: string
+      enum: [EM_TRANSITO, ENTREGUE]
+
+    Entrega:
+      type: object
+      required:
+        - pedidoId
+        - usuarioId
+        - veiculoId
+        - codigoRastreio
+        - status
+        - ultimaLatitude
+        - ultimaLongitude
+        - ultimaTemperatura
+        - ultimaLeituraEm
+        - criadoEm
+        - entregueEm
+      properties:
+        pedidoId: { type: string, format: uuid }
+        usuarioId: { type: string, format: uuid }
+        veiculoId: { type: string }
+        codigoRastreio: { type: [string, 'null'] }
+        status: { $ref: '#/components/schemas/StatusEntrega' }
+        ultimaLatitude: { type: [number, 'null'] }
+        ultimaLongitude: { type: [number, 'null'] }
+        ultimaTemperatura: { type: [number, 'null'], description: Temperatura do baú em °C }
+        ultimaLeituraEm: { type: [string, 'null'], format: date-time }
+        criadoEm: { type: string, format: date-time }
+        entregueEm: { type: [string, 'null'], format: date-time }
+
+    Leitura:
+      type: object
+      description: Telemetria publicada pelo veículo via MQTT
+      required: [id, pedidoId, veiculoId, latitude, longitude, temperatura, lidoEm]
+      properties:
+        id: { type: integer }
+        pedidoId: { type: string, format: uuid }
+        veiculoId: { type: string }
+        latitude: { type: number }
+        longitude: { type: number }
+        temperatura: { type: [number, 'null'] }
+        lidoEm: { type: string, format: date-time }
+
+    Rastreio:
+      type: object
+      required: [entrega, trajeto]
+      properties:
+        entrega: { $ref: '#/components/schemas/Entrega' }
+        trajeto:
+          type: array
+          description: Até 300 leituras, da mais antiga à mais recente
+          items: { $ref: '#/components/schemas/Leitura' }
+
+    Veiculo:
+      type: object
+      required: [id, status, atualizadoEm]
+      properties:
+        id: { type: string }
+        status:
+          type: string
+          enum: [ONLINE, OFFLINE]
+          description: OFFLINE é publicado pelo broker (Last Will) quando o veículo cai sem avisar
+        atualizadoEm: { type: string, format: date-time }

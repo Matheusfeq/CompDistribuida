@@ -33,7 +33,11 @@ docs/, GLOSSARY.md      requisitos, decisões, ADRs e glossário
 | `produtos` | 8082 | `catalogo` (produtos, categorias, preços Varejo/Atacado) |
 | `pedidos` | 8083 | `pedidos`; frete e início da Saga |
 | `estoque` | 8084 | `estoque`; reservas com TTL |
-| `pagamentos` | 8085 | `pagamentos`; gateway mock |
+| `pagamentos` | 8085 | `pagamentos`; cobrança assíncrona (worker) |
+| `logistica` | 8086 | `logistica`; ponte Kafka ↔ MQTT com os veículos |
+| `gateway-pagamento` | 8087 | sem banco; gateway externo simulado, só Pagamentos chama |
+
+Fora de `services/`: `backend/iot-simulador/` (Python, caminhões simulados) e o broker MQTT Mosquitto (`backend/infra/mosquitto/`).
 
 - Java 21, Spring Boot 3.5, Lombok. Um `pom.xml` por serviço, com `<finalName>app</finalName>`.
 - Pacote base `com.br.unifor.districommerce.<servico>`.
@@ -70,7 +74,10 @@ src/main/resources/
 ### 2.4 Comunicação entre serviços
 
 - Leitura síncrona só quando a decisão já existe (Pedidos lê o preço em Produtos por `RestClient`).
-- Todo o resto é **Saga coreografada via Kafka**, com JSON e sem Schema Registry (ADR 0002). Um tópico por serviço produtor (`pedidos-events`, `estoque-events`, `pagamentos-events`), chave = `pedido_id`.
+- **Toda chamada HTTP entre serviços tem timeout** no `RestClient` e passa por **Circuit Breaker** (Resilience4j), numa classe `*Client` própria em `services/` (as anotações funcionam por proxy). Exemplos: `ProdutoClient`, `GatewayPagamentoClient`.
+- Todo o resto é **Saga coreografada via Kafka**, com JSON e sem Schema Registry (ADR 0002). Um tópico por serviço produtor (`pedidos-events`, `estoque-events`, `pagamentos-events`, `logistica-events`), chave = `pedido_id`.
+- **Listener Kafka não captura exceção**: o `DefaultErrorHandler` do `KafkaConfig` repete 3 vezes e manda ao `<tópico>-dlt`. Todo listener começa registrando o `event_id` em `eventos_processados` e ignora o evento repetido.
+- **MQTT só na borda com dispositivos IoT** (ADR 0004). Entre serviços, sempre Kafka.
 - Todo evento usa o envelope `{ event_id, tipo, versao, ocorrido_em, pedido_id, payload }`. O catálogo de eventos está em `docs/decisoes.md` (B.2). Evento novo entra lá primeiro.
 - Compensação só por `PedidoCancelado`.
 

@@ -365,3 +365,69 @@ INSERT INTO pedidos.frete_regiao (digito, valor, prazo_dias) VALUES
 - **[decidido]** **Regras de arquitetura em `.agents/rules/arquitetura.md`**: descrevem o padrão já praticado no backend (controller → service → repository por serviço, um schema e um usuário de banco por serviço, Saga via Kafka) e no frontend (features isoladas, `src/shared` independente, cliente HTTP único). Mudança de padrão entra primeiro nesse arquivo.
 - **[decidido]** **Contrato OpenAPI em `shared/openapi.yaml`**: define rotas, corpos e erros da API do Gateway. O frontend gera os tipos a partir dele (`npm run contrato`) e deixa de escrevê-los à mão; o backend Java segue o contrato sem gerar código. Ver [ADR 0003](adr/0003-contrato-openapi-compartilhado.md).
 - **[decidido]** **Chaves do JWT em `.env.example` (versionado) e `.env.local` (fora do git)**: o par RSA de desenvolvimento vem pronto no `.env.example`, em `JWT_CHAVE_PRIVADA` e `JWT_CHAVE_PUBLICA`; cada pessoa copia para o `.env.local` uma vez, e o compose sobe com `--env-file .env.local`. O `docker-compose.yml` monta cada uma como arquivo em `/keys/` (`configs` com `content`), e o `k8s-deploy.sh` cria os Secrets a partir delas. Sai o `gerar-chaves.sh` e a pasta `backend/infra/keys/`. Trade-off aceito: a chave privada fica no git, então qualquer pessoa com o repositório consegue emitir token válido para um ambiente que use esse par; serve só para desenvolvimento e apresentação.
+
+---
+
+# PARTE E: SEMANAS 5 E 6 (Resiliência, Pagamento assíncrono, Logística IoT)
+
+Escopo do slide do professor: **Circuit Breaker e Resiliência**, **Sistema de pagamento assíncrono** e **Logística com IoT (MQTT)**. Entram também dois ajustes no catálogo pedidos pela equipe.
+
+## E.1 Catálogo de produtos
+- **[decidido]** **SKU imutável**: definido na criação e nunca mais alterado. `PUT /produtos/{id}` com SKU diferente do atual responde 400; a coluna é mapeada com `updatable = false`; na tela de edição o campo fica bloqueado.
+- **[decidido]** **Carga de produtos por CSV**: `POST /produtos/importacao` (ADMIN, `multipart/form-data`, campo `arquivo`). Botão "Importar CSV" na aba de produtos do admin, com link para baixar o modelo.
+  - Cabeçalho: `sku;nome;descricao;categoria;preco_varejo;preco_atacado;qt_atacado;imagem_url` (separador `;`, decimal com vírgula ou ponto, UTF-8).
+  - `categoria` é o **nome** de uma categoria existente (opcional). Atacado segue as mesmas regras do cadastro manual.
+  - Cada linha é independente: as válidas são criadas e as inválidas voltam no relatório `{ total, criados, erros[{ linha, sku, mensagem }] }`. SKU já existente é erro da linha (a importação não atualiza produto).
+  - Limite: 1.000 linhas por arquivo.
+
+## E.2 Circuit Breaker e Resiliência
+- **[decidido]** **Resilience4j em `Pedidos → Produtos`** (`ProdutoClient`): timeout de conexão 1s e de leitura 2s no `RestClient`; `Retry` com 3 tentativas e backoff exponencial (300ms, 600ms); `CircuitBreaker` abre com 50% de falha em 10 chamadas (mínimo 5) e fica 15s aberto. Erro 4xx de Produtos (produto inexistente) não conta como falha nem é repetido. Fallback: **503 "Catálogo indisponível"**, sem esperar timeout.
+- **[decidido]** **Kafka sem perda silenciosa**: os listeners deixam de engolir exceções. `DefaultErrorHandler` tenta 3 vezes (intervalo 1s) e depois publica em `<tópico>-dlt` (padrão do Spring Kafka 3). Mensagem que nem é JSON válido vai direto ao DLT.
+- **[decidido]** **Idempotência no consumidor**: tabela `eventos_processados(event_id)` em cada serviço que consome (Pedidos, Estoque, Pagamentos, Logística), gravada na mesma transação do processamento.
+- **[decidido]** Estado dos circuitos visível em `/actuator/health` e `/actuator/circuitbreakers`.
+- **[decidido]** **Outbox transacional fica para a Semana 7.** Nesta entrega o produtor continua publicando direto no Kafka.
+
+## E.3 Pagamento assíncrono
+- **[decidido]** **Novo serviço `gateway-pagamento` (porta 8087)**: simula o gateway externo. Sem banco e sem JWT; só Pagamentos o chama (não passa pelo API Gateway).
+  - `POST /cobrancas` com header `Idempotency-Key` (= `pedido_id`) e corpo `{ valor }` → `{ id, status: APROVADO | RECUSADO }`. A mesma chave devolve sempre o mesmo resultado.
+  - Modo configurável (`GET/PUT /config`): `APROVAR`, `RECUSAR`, `FALHAR` (responde 503) e `LENTO` (demora 5s, estoura o timeout).
+- **[decidido]** **Fluxo em Pagamentos**:
+  1. `EstoqueReservado` só cria a transação `PENDENTE` (nada de cobrança dentro do listener).
+  2. Um worker (`@Scheduled`, a cada 2s) pega transações `PENDENTE` vencidas com `FOR UPDATE SKIP LOCKED` (as 2 réplicas não pegam a mesma).
+  3. Chama o gateway com `CircuitBreaker` (`gateway-pagamento`) e timeout de leitura de 3s.
+  4. Aprovado → `APROVADO` + `PagamentoAprovado` (ou `REEMBOLSADO` se o cancelamento chegou nesse meio-tempo). Recusado → `RECUSADO` + `PagamentoFalhou`.
+  5. Falha técnica (timeout, 5xx) → continua `PENDENTE`, `tentativas + 1`, próxima tentativa com backoff (5s, 10s, 20s, 40s). Na 5ª falha → `RECUSADO` com motivo `GATEWAY_INDISPONIVEL` + `PagamentoFalhou`.
+  6. Circuito aberto → não chama o gateway e **não gasta tentativa**; reagenda para 15s depois.
+  7. `PedidoCancelado` com transação `PENDENTE` → `RECUSADO` com motivo `PEDIDO_CANCELADO`, sem evento.
+- **[decidido]** Nova coluna `pagamentos.transacoes.motivo` e `proxima_tentativa_em`. `tentativas` passa a começar em 0.
+- **[decidido]** A tela do admin troca o liga/desliga por um seletor de modo e mostra o estado do circuito (`CLOSED`, `OPEN`, `HALF_OPEN`).
+
+## E.4 Logística com IoT (MQTT)
+- **[decidido]** **Broker MQTT**: Eclipse Mosquitto 2 (porta 1883, anônimo, só para desenvolvimento).
+- **[decidido]** **Novo serviço `logistica` (porta 8086, schema `logistica`)**, cliente MQTT com Eclipse Paho. Kafka continua sendo o meio entre serviços; MQTT é só a borda com os dispositivos (ver [ADR 0004](adr/0004-mqtt-para-dispositivos-iot.md)).
+- **[decidido]** **Simulador IoT** em Python (`backend/iot-simulador/`, `paho-mqtt`), roda como container. Simula 3 caminhões (`caminhao-01..03`) saindo da Unifor até um ponto aleatório em Fortaleza.
+- **[decidido]** **Tópicos MQTT** (`{v}` = id do veículo):
+
+| Tópico | Sentido | QoS | Conteúdo |
+|---|---|---|---|
+| `districommerce/veiculos/{v}/despacho` | Logística → veículo | 1 | `{ pedido_id }`: ordem para iniciar a entrega |
+| `districommerce/veiculos/{v}/telemetria` | veículo → Logística | 0 | `{ pedido_id, lat, lon, temperatura, ts }` a cada 2s |
+| `districommerce/veiculos/{v}/eventos` | veículo → Logística | 1 | `{ pedido_id, tipo: ENTREGUE, ts }` |
+| `districommerce/veiculos/{v}/status` | veículo → Logística | 1, retained | `ONLINE`; `OFFLINE` pelo Last Will |
+
+- **[decidido]** **Fluxo**: `PedidoEnviado` (Kafka) → Logística cria a entrega `EM_TRANSITO`, escolhe um veículo (rodízio) e publica o despacho → o veículo publica telemetria → ao chegar publica `ENTREGUE` → Logística marca `ENTREGUE` (update condicional, QoS 1 pode duplicar) e publica `EntregaConcluida` em `logistica-events` → Pedidos marca o pedido `ENTREGUE` e publica `PedidoEntregue`.
+- **[decidido]** O botão "Marcar entregue" do admin continua existindo como plano B.
+- **[decidido]** As 2 réplicas de Logística assinam com **shared subscription** (`$share/logistica/...`), para cada mensagem ser tratada uma vez só.
+- **[decidido]** `PedidoEnviado` passa a levar `usuario_id`, para Logística conferir se quem consulta o rastreio é o dono do pedido.
+- **[decidido]** Rotas novas no API Gateway: `GET /logistica/entregas/{pedidoId}` (dono ou ADMIN) e `GET /logistica/admin/veiculos` (ADMIN). Tela de rastreio em "Meus pedidos" com o trajeto e a última leitura, por polling.
+
+## E.5 Catálogo de eventos (acréscimos à B.2)
+
+| Tópico | Produtor | Eventos |
+|---|---|---|
+| `logistica-events` | Logística | `EntregaConcluida` |
+
+| Evento | Payload | Consumido por |
+|---|---|---|
+| `PedidoEnviado` | `usuario_id`, `codigo_rastreio`, `enviado_em` | Logística |
+| `EntregaConcluida` | `veiculo_id`, `entregue_em` | Pedidos |

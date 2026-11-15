@@ -9,10 +9,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import com.br.unifor.districommerce.estoque.model.EventoProcessado;
 import com.br.unifor.districommerce.estoque.model.ItemEstoque;
 import com.br.unifor.districommerce.estoque.model.Reserva;
+import com.br.unifor.districommerce.estoque.repositories.EventoProcessadoRepository;
 import com.br.unifor.districommerce.estoque.repositories.ItemEstoqueRepository;
 import com.br.unifor.districommerce.estoque.repositories.ReservaRepository;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -32,6 +35,7 @@ public class EstoqueService {
 
     private final ItemEstoqueRepository itemRepository;
     private final ReservaRepository reservaRepository;
+    private final EventoProcessadoRepository eventoProcessadoRepository;
     private final KafkaTemplate<String, String> kafkaTemplate;
     private final ObjectMapper objectMapper;
 
@@ -61,37 +65,49 @@ public class EstoqueService {
 
     @KafkaListener(topics = "pedidos-events", groupId = "estoque-group")
     @Transactional
-    public void consumirPedidosEvents(String mensagem) {
-        try {
-            JsonNode root = objectMapper.readTree(mensagem);
-            String tipo = root.path("tipo").asText();
-            UUID pedidoId = UUID.fromString(root.path("pedido_id").asText());
-            JsonNode payload = root.path("payload");
+    public void consumirPedidosEvents(String mensagem) throws JsonProcessingException {
+        JsonNode root = objectMapper.readTree(mensagem);
+        if (jaProcessado(root)) {
+            return;
+        }
+        String tipo = root.path("tipo").asText();
+        UUID pedidoId = UUID.fromString(root.path("pedido_id").asText());
+        JsonNode payload = root.path("payload");
 
-            if ("PedidoCriado".equals(tipo)) {
-                tratarPedidoCriado(pedidoId, payload);
-            } else if ("PedidoCancelado".equals(tipo)) {
-                tratarPedidoCancelado(pedidoId);
-            }
-        } catch (Exception e) {
-            log.error("Erro ao processar evento de pedidos no estoque: {}", mensagem, e);
+        if ("PedidoCriado".equals(tipo)) {
+            tratarPedidoCriado(pedidoId, payload);
+        } else if ("PedidoCancelado".equals(tipo)) {
+            tratarPedidoCancelado(pedidoId);
         }
     }
 
     @KafkaListener(topics = "pagamentos-events", groupId = "estoque-group")
     @Transactional
-    public void consumirPagamentosEvents(String mensagem) {
-        try {
-            JsonNode root = objectMapper.readTree(mensagem);
-            String tipo = root.path("tipo").asText();
-            UUID pedidoId = UUID.fromString(root.path("pedido_id").asText());
-
-            if ("PagamentoAprovado".equals(tipo)) {
-                tratarPagamentoAprovado(pedidoId);
-            }
-        } catch (Exception e) {
-            log.error("Erro ao processar evento de pagamentos no estoque: {}", mensagem, e);
+    public void consumirPagamentosEvents(String mensagem) throws JsonProcessingException {
+        JsonNode root = objectMapper.readTree(mensagem);
+        if (jaProcessado(root)) {
+            return;
         }
+        String tipo = root.path("tipo").asText();
+        UUID pedidoId = UUID.fromString(root.path("pedido_id").asText());
+
+        if ("PagamentoAprovado".equals(tipo)) {
+            tratarPagamentoAprovado(pedidoId);
+        }
+    }
+
+    /**
+     * Registra o event_id na mesma transação do processamento; se já existe, o evento é repetido.
+     * Erros não são capturados nos listeners: o DefaultErrorHandler (KafkaConfig) repete e manda ao DLT.
+     */
+    private boolean jaProcessado(JsonNode root) {
+        UUID eventId = UUID.fromString(root.path("event_id").asText());
+        if (eventoProcessadoRepository.existsById(eventId)) {
+            log.info("Evento {} ({}) já processado; ignorado", eventId, root.path("tipo").asText());
+            return true;
+        }
+        eventoProcessadoRepository.save(new EventoProcessado(eventId, Instant.now()));
+        return false;
     }
 
     private void tratarPedidoCriado(UUID pedidoId, JsonNode payload) {

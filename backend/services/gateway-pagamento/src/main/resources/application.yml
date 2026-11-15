@@ -1,0 +1,23 @@
+server:
+  port: 8087
+  error:
+    include-message: always
+
+spring:
+  application:
+    name: gateway-pagamento
+
+gateway:
+  # APROVAR, RECUSAR, FALHAR (503) ou LENTO (demora mais que o timeout de Pagamentos)
+  modo-inicial: ${GATEWAY_MODO:APROVAR}
+  atraso-lento-ms: 5000
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
