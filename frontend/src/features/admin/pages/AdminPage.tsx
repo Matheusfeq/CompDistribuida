@@ -22,6 +22,7 @@ import {
   Select,
   statusPedidoInfo,
 } from '../../../shared/ui/primitives';
+import { ControlesPaginacao } from '../components/ControlesPaginacao';
 import { AdminSubRoute, useAdmin } from '../hooks/useAdmin';
 import {
   baixarCsv,
@@ -92,8 +93,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     categorias,
     estoqueMap,
     categoriasMap,
-    listaPedidos,
-    listaTransacoes,
+    ultimosPedidos,
+    paginacaoPedidos,
+    paginacaoTransacoes,
     modoGateway,
     circuitoGateway,
     veiculos,
@@ -214,7 +216,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       rotaPath: '/admin/pedidos',
       titulo: 'Gerenciar Pedidos',
       subtitulo: 'Expedição e entregas',
-      badge: metricas.porStatus.PAGO > 0 ? `${metricas.porStatus.PAGO} p/ envio` : listaPedidos.length,
+      badge: metricas.porStatus.PAGO > 0 ? `${metricas.porStatus.PAGO} p/ envio` : metricas.totalPedidos,
     },
     {
       id: 'pagamentos',
@@ -475,11 +477,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                       Ver todos →
                     </button>
                   </div>
-                  {listaPedidos.length === 0 ? (
+                  {ultimosPedidos.length === 0 ? (
                     <p className="text-xs text-ink-muted py-4">Nenhum pedido registrado ainda.</p>
                   ) : (
                     <div className="divide-y divide-border-subtle">
-                      {listaPedidos.slice(0, 6).map((p) => {
+                      {ultimosPedidos.map((p) => {
                         const st = statusPedidoInfo(p.status);
                         return (
                           <div
@@ -1001,7 +1003,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                     variant="secondary"
                     size="sm"
                     disabled={pedidosFiltrados.length === 0}
-                    title="Exporta os pedidos listados, com o filtro atual"
+                    title="Exporta os pedidos desta página, com o filtro atual"
                     onClick={() => baixarCsv('pedidos', gerarCsvPedidos(pedidosFiltrados))}
                   >
                     Exportar CSV
@@ -1063,7 +1065,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                         onClick={() => setFiltroStatusPedido(st)}
                       >
                         {st === 'TODOS'
-                          ? `Todos (${listaPedidos.length})`
+                          ? `Todos (${metricas.totalPedidos})`
                           : `${st} (${metricas.porStatus[st] ?? 0})`}
                       </Button>
                     ))}
@@ -1201,6 +1203,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                     })}
                   </div>
                 )}
+                <ControlesPaginacao paginacao={paginacaoPedidos} rotuloItens="pedidos" />
               </Card>
             </div>
           )}
@@ -1267,7 +1270,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                         variant={filtroStatusTransacao === st ? 'primary' : 'secondary'}
                         onClick={() => setFiltroStatusTransacao(st)}
                       >
-                        {st === 'TODOS' ? `Todas (${listaTransacoes.length})` : st}
+                        {st === 'TODOS' ? 'Todas' : st}
                       </Button>
                     ))}
                   </div>
@@ -1326,6 +1329,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                     })}
                   </div>
                 )}
+                <ControlesPaginacao paginacao={paginacaoTransacoes} rotuloItens="transações" />
               </Card>
             </div>
           )}

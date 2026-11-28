@@ -130,8 +130,8 @@ def relatorio_por_degrau(resumo, caminho):
     setup = resumo.get("setup_data") or {}
     inicio_cenario = setup.get("inicioCenarioMs", 0) / 1000
     colunas = ["degrau_usuarios", "servico", "requisicoes_k6", "erro_pct_k6", "p50_ms", "p95_ms", "p99_ms",
-               "rps_servidor", "p95_servidor_ms", "erro_5xx_servidor_pct", "cpu_media_pct", "ram_media_mb",
-               "cpu_container_media_pct", "conexoes_db_em_espera_max"]
+               "rps_k6", "rps_servidor", "p95_servidor_ms", "erro_5xx_servidor_pct", "cpu_media_pct",
+               "ram_media_mb", "cpu_container_media_pct", "conexoes_db_em_espera_max"]
     linhas = []
     for plato in setup.get("platos", []):
         degrau = plato["degrau"]
@@ -139,12 +139,18 @@ def relatorio_por_degrau(resumo, caminho):
         t1 = inicio_cenario + plato["fimMs"] / 1000 - 5
         servidor = metricas_servidor(t0, t1)
         containers = ler_docker_stats(t0, t1)
+        # Vazão vista pelo cliente na mesma janela do platô: contador do k6 enviado ao Prometheus (remote write)
+        janela = f"{int(t1 - t0)}s"
+        rps_k6 = {s: v / (t1 - t0) for s, v in consultar(
+            f"sum by (servico) (increase(k6_http_reqs_total[{janela}]))", t1).items()}
+        rps_k6_total = sum(consultar(f"sum(increase(k6_http_reqs_total[{janela}]))", t1).values()) / (t1 - t0)
 
         geral = valores_k6(metricas, f"http_req_duration{{degrau:{degrau}}}")
         falhas = valores_k6(metricas, f"http_req_failed{{degrau:{degrau}}}")
         linhas.append([degrau, "geral (k6, via gateway)", int(geral.get("count", 0)),
                        num(falhas.get("rate", 0) * 100, 2), num(geral.get("med")), num(geral.get("p(95)")),
-                       num(geral.get("p(99)")), "", "", "", "", "", "", ""])
+                       num(geral.get("p(99)")), num(rps_k6_total) if rps_k6_total else "",
+                       "", "", "", "", "", "", ""])
         for s in SERVICOS + INFRA:
             lat = valores_k6(metricas, f"http_req_duration{{servico:{s},degrau:{degrau}}}")
             falhas = valores_k6(metricas, f"http_req_failed{{servico:{s},degrau:{degrau}}}")
@@ -158,6 +164,7 @@ def relatorio_por_degrau(resumo, caminho):
                 int(lat["count"]) if lat else "",
                 num(falhas.get("rate", 0) * 100, 2) if falhas else "",
                 num(lat.get("med")), num(lat.get("p(95)")), num(lat.get("p(99)")),
+                num(rps_k6.get(s)),
                 num(requisicoes / (t1 - t0)) if requisicoes else "",
                 num(servidor["p95"].get(s)),
                 num(erro5xx, 2),
@@ -182,7 +189,8 @@ def main():
     containers = ler_docker_stats(inicio, fim)
 
     colunas = ["servico", "requisicoes_k6", "rps_k6", "erro_pct_k6", "media_ms", "p50_ms", "p90_ms", "p95_ms",
-               "p99_ms", "max_ms", "meta_p95_2s", "requisicoes_servidor", "p95_servidor_ms", "erro_5xx_servidor_pct",
+               "p99_ms", "max_ms", "meta_p95_2s", "requisicoes_servidor", "rps_servidor", "p95_servidor_ms",
+               "erro_5xx_servidor_pct",
                "cpu_media_pct", "cpu_max_pct", "nucleos_disponiveis", "ram_media_mb", "ram_max_mb",
                "cpu_container_media_pct", "cpu_container_max_pct", "heap_max_mb", "conexoes_db_max",
                "conexoes_db_em_espera_max"]
@@ -206,6 +214,8 @@ def main():
             num(lat.get("avg")), num(lat.get("med")), num(lat.get("p(90)")), num(p95),
             num(lat.get("p(99)")), num(lat.get("max")), meta,
             num(servidor["requisicoes"].get(s), 0),
+            # vazão registrada pelo próprio serviço, inclusive chamadas internas (ex.: pedidos -> produtos)
+            num(servidor["requisicoes"].get(s, 0) / (fim - inicio)) if servidor["requisicoes"].get(s) else "",
             num(servidor["p95"].get(s)),
             num(erro5xx, 2),
             num(servidor["cpu_media"].get(s)),
@@ -223,7 +233,7 @@ def main():
     for nome in INFRA:
         docker = containers.get(nome)
         if docker:
-            linhas.append([nome] + [""] * 16 + [num(docker["ram_media"]), num(docker["ram_max"]),
+            linhas.append([nome] + [""] * 17 + [num(docker["ram_media"]), num(docker["ram_max"]),
                                                 num(docker["cpu_media"]), num(docker["cpu_max"]), "", "", ""])
 
     # A Saga não é um serviço: é o tempo de ponta a ponta do pedido até PAGO, atravessando 3 serviços via Kafka

@@ -1,12 +1,14 @@
 package com.br.unifor.districommerce.pedidos.services;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import com.br.unifor.districommerce.pedidos.model.EventoProcessado;
@@ -15,6 +17,7 @@ import com.br.unifor.districommerce.pedidos.model.NovoPedidoRequest;
 import com.br.unifor.districommerce.pedidos.model.Pedido;
 import com.br.unifor.districommerce.pedidos.model.PedidoItem;
 import com.br.unifor.districommerce.pedidos.model.ProdutoRemoto;
+import com.br.unifor.districommerce.pedidos.model.ResumoPedidos;
 import com.br.unifor.districommerce.pedidos.repositories.EventoProcessadoRepository;
 import com.br.unifor.districommerce.pedidos.repositories.FreteRegiaoRepository;
 import com.br.unifor.districommerce.pedidos.repositories.PedidoRepository;
@@ -24,6 +27,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.kafka.core.KafkaTemplate;
@@ -39,6 +45,10 @@ public class PedidoService {
 
     public static final int TIPO_VAREJO = 1;
     public static final int TIPO_ATACADO = 2;
+
+    private static final List<String> STATUS_PEDIDO = List.of("PENDENTE", "PAGO", "ENVIADO", "ENTREGUE", "CANCELADO");
+    // Pedidos com pagamento confirmado: entram na receita e no ticket médio do painel
+    private static final Set<String> STATUS_APROVADOS = Set.of("PAGO", "ENVIADO", "ENTREGUE");
 
     private final PedidoRepository pedidoRepository;
     private final FreteRegiaoRepository freteRepository;
@@ -63,8 +73,43 @@ public class PedidoService {
         return pedidoRepository.findByUsuarioIdOrderByCriadoEmDesc(usuarioId);
     }
 
-    public List<Pedido> listarTodos() {
-        return pedidoRepository.findAllByOrderByCriadoEmDesc();
+    /**
+     * Listagem paginada do painel admin. Status e busca em branco viram "sem filtro".
+     * A ordenação é sempre a mais recente primeiro (fixa na consulta); do Pageable só valem página e tamanho.
+     */
+    public Page<Pedido> listarAdmin(String status, String busca, Pageable pageable) {
+        String statusFiltro = status == null || status.isBlank() ? null : status.trim().toUpperCase();
+        String buscaFiltro = busca == null || busca.isBlank() ? null : escaparLike(busca.trim());
+        return pedidoRepository.buscarAdmin(statusFiltro, buscaFiltro,
+                PageRequest.of(pageable.getPageNumber(), pageable.getPageSize()));
+    }
+
+    /** Totais de todos os pedidos, agregados no banco (antes o painel baixava a lista inteira para calcular). */
+    public ResumoPedidos resumoAdmin() {
+        Map<String, Long> porStatus = new LinkedHashMap<>();
+        for (String status : STATUS_PEDIDO) {
+            porStatus.put(status, 0L);
+        }
+        long total = 0;
+        long aprovados = 0;
+        BigDecimal receita = BigDecimal.ZERO;
+        for (PedidoRepository.TotalPorStatus linha : pedidoRepository.totaisPorStatus()) {
+            porStatus.put(linha.getStatus(), linha.getQuantidade());
+            total += linha.getQuantidade();
+            if (STATUS_APROVADOS.contains(linha.getStatus())) {
+                aprovados += linha.getQuantidade();
+                receita = receita.add(linha.getValor());
+            }
+        }
+        BigDecimal ticketMedio = aprovados == 0
+                ? BigDecimal.ZERO
+                : receita.divide(BigDecimal.valueOf(aprovados), 2, RoundingMode.HALF_UP);
+        return new ResumoPedidos(total, porStatus, aprovados, receita, ticketMedio);
+    }
+
+    /** %, _ e \ digitados pelo admin são texto, não curinga do ILIKE (o escape padrão do Postgres é \). */
+    private static String escaparLike(String texto) {
+        return texto.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
     public Pedido buscar(UUID id, UUID usuarioId, boolean isAdmin) {

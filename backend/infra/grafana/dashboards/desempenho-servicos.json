@@ -120,40 +120,10 @@
       ]
     },
     {
-      "id": 7,
-      "type": "timeseries",
-      "title": "Usuários virtuais do k6",
-      "gridPos": { "x": 0, "y": 24, "w": 8, "h": 8 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "fieldConfig": { "defaults": { "unit": "short", "min": 0 }, "overrides": [] },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "sum(k6_vus)",
-          "legendFormat": "VUs"
-        }
-      ]
-    },
-    {
-      "id": 8,
-      "type": "timeseries",
-      "title": "Latência p95 vista pelo cliente (k6, via API Gateway)",
-      "gridPos": { "x": 8, "y": 24, "w": 8, "h": 8 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "max by (servico) (k6_http_req_duration_p95)",
-          "legendFormat": "{{servico}}"
-        }
-      ]
-    },
-    {
       "id": 9,
       "type": "timeseries",
       "title": "Lag dos consumidores Kafka (mensagens)",
-      "gridPos": { "x": 16, "y": 24, "w": 8, "h": 8 },
+      "gridPos": { "x": 12, "y": 32, "w": 12, "h": 8 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "fieldConfig": { "defaults": { "unit": "short", "min": 0 }, "overrides": [] },
       "targets": [
@@ -161,6 +131,45 @@
           "refId": "A",
           "expr": "max by (servico) (kafka_consumer_fetch_manager_records_lag_max)",
           "legendFormat": "{{servico}}"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "type": "row",
+      "title": "Simulador de carga (k6): abrir durante um teste de carga",
+      "collapsed": true,
+      "gridPos": { "x": 0, "y": 40, "w": 24, "h": 1 },
+      "panels": [
+        {
+          "id": 7,
+          "type": "timeseries",
+          "title": "Usuários virtuais do k6",
+          "gridPos": { "x": 0, "y": 41, "w": 12, "h": 8 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "fieldConfig": { "defaults": { "unit": "short", "min": 0 }, "overrides": [] },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum(k6_vus)",
+              "legendFormat": "VUs"
+            }
+          ]
+        },
+        {
+          "id": 8,
+          "type": "timeseries",
+          "title": "Latência p95 vista pelo cliente (k6, via API Gateway)",
+          "gridPos": { "x": 12, "y": 41, "w": 12, "h": 8 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "max by (servico) (k6_http_req_duration_p95)",
+              "legendFormat": "{{servico}}"
+            }
+          ]
         }
       ]
     }
