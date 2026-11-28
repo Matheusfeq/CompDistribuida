@@ -7,7 +7,9 @@ import java.util.UUID;
 import com.br.unifor.districommerce.pagamentos.model.RespostaGateway;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
+import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
@@ -20,12 +22,21 @@ import org.springframework.web.client.RestClient;
  */
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class GatewayPagamentoClient {
 
     public static final String CIRCUITO = "gateway-pagamento";
 
     private final RestClient gatewayRestClient;
     private final CircuitBreakerRegistry circuitBreakerRegistry;
+
+    /** Registra no log cada mudança de estado do circuito (base da linha do tempo do teste de tolerância a falhas). */
+    @PostConstruct
+    void registrarLogDoCircuito() {
+        circuitBreakerRegistry.circuitBreaker(CIRCUITO).getEventPublisher()
+                .onStateTransition(evento -> log.warn("Circuito '{}' mudou de estado: {}",
+                        evento.getCircuitBreakerName(), evento.getStateTransition()));
+    }
 
     @CircuitBreaker(name = CIRCUITO)
     public RespostaGateway cobrar(UUID pedidoId, BigDecimal valor) {
