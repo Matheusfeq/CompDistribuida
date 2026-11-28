@@ -69,10 +69,14 @@ resilience4j:
           - org.springframework.web.client.HttpServerErrorException
 
 management:
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true   # histograma para p95/p99 no Prometheus
   endpoints:
     web:
       exposure:
-        include: health,circuitbreakers,circuitbreakerevents
+        include: health,circuitbreakers,circuitbreakerevents,prometheus
   health:
     circuitbreakers:
       enabled: true

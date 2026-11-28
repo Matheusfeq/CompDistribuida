@@ -229,9 +229,39 @@ services:
     depends_on:
       - api-gateway
 
+  # Métricas dos serviços (/actuator/prometheus) e do k6 (remote write): http://localhost:9090
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --web.enable-remote-write-receiver
+      - --storage.tsdb.retention.time=7d
+    volumes:
+      - ./backend/infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - promdata:/prometheus
+    ports:
+      - "${PROMETHEUS_PORT:-9090}:9090"
+
+  # Dashboards de desempenho por serviço: http://localhost:3001 (acesso anônimo, só para ambiente local)
+  grafana:
+    image: grafana/grafana:11.4.0
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/desempenho-servicos.json
+    volumes:
+      - ./backend/infra/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./backend/infra/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "${GRAFANA_PORT:-3001}:3000"
+    depends_on:
+      - prometheus
+
 volumes:
   pgdata:
   mosquittodata:
+  promdata:
 
 # Chaves do JWT vindas do .env.local (docker compose --env-file .env.local), montadas como arquivo em /keys/ de cada serviço.
 configs:
