@@ -1,0 +1,1145 @@
+openapi: 3.1.0
+info:
+  title: DistriCommerce API
+  version: 0.3.0
+  description: |
+    Contrato HTTP entre o frontend e o backend, exposto pelo API Gateway.
+    O backend implementa estas rotas e formatos; o frontend gera os tipos a partir deste arquivo
+    (`npm run contrato` em `frontend/`). Mudou a API, muda este arquivo primeiro.
+
+    Convenções:
+    - Campos nulos vêm presentes com `null` (Jackson padrão), por isso aparecem como obrigatórios e anuláveis.
+    - Datas em ISO 8601 (UTC). Valores monetários como número decimal.
+    - Modalidade de preço: `1` = VAREJO, `2` = ATACADO.
+    - Erros seguem o formato padrão do Spring Boot (schema `Erro`).
+
+servers:
+  - url: http://localhost:8080
+    description: API Gateway (docker compose)
+
+security:
+  - bearerAuth: []
+
+tags:
+  - name: usuarios
+    description: Cadastro, login e endereços (serviço usuarios)
+  - name: catalogo
+    description: Produtos, categorias e preços Varejo/Atacado (serviço produtos)
+  - name: estoque
+    description: Saldo por produto (serviço estoque)
+  - name: pedidos
+    description: Frete, checkout e acompanhamento de pedidos (serviço pedidos)
+  - name: pagamentos
+    description: Transações e gateway de pagamento simulado (serviço pagamentos)
+  - name: logistica
+    description: Entregas rastreadas por veículos IoT via MQTT (serviço logistica)
+
+paths:
+  /auth/cadastro:
+    post:
+      tags: [usuarios]
+      operationId: cadastrarCliente
+      summary: Cadastra um usuário com papel CLIENTE
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CadastroEntrada' }
+      responses:
+        '201':
+          description: Usuário criado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Usuario' }
+        '400': { $ref: '#/components/responses/DadosInvalidos' }
+        '409': { $ref: '#/components/responses/Conflito' }
+
+  /auth/login:
+    post:
+      tags: [usuarios]
+      operationId: login
+      summary: Autentica e devolve o JWT
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginEntrada' }
+      responses:
+        '200':
+          description: Token de acesso
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TokenDeAcesso' }
+        '400': { $ref: '#/components/responses/DadosInvalidos' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+
+  /usuarios/me:
+    get:
+      tags: [usuarios]
+      operationId: buscarPerfil
+      summary: Dados do usuário logado
+      responses:
+        '200':
+          description: Usuário logado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Usuario' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+    put:
+      tags: [usuarios]
+      operationId: atualizarPerfil
+      summary: Atualiza nome, e-mail e opcionalmente a senha do usuário logado
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AtualizarPerfilEntrada' }
+      responses:
+        '200':
+          description: Usuário atualizado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Usuario' }
+        '400': { $ref: '#/components/responses/DadosInvalidos' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflito' }
+
+  /usuarios/me/enderecos:
+    get:
+      tags: [usuarios]
+      operationId: listarEnderecos
+      summary: Endereços do usuário logado
+      responses:
+        '200':
+          description: Endereços
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Endereco' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+    post:
+      tags: [usuarios]
+      operationId: adicionarEndereco
+      summary: Adiciona um endereço ao usuário logado
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EnderecoEntrada' }
+      responses:
+        '201':
+          description: Endereço criado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Endereco' }
+        '400': { $ref: '#/components/responses/DadosInvalidos' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+
+  /usuarios/me/enderecos/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    put:
+      tags: [usuarios]
+      operationId: atualizarEndereco
+      summary: Atualiza um endereço do usuário logado
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EnderecoEntrada' }
+      responses:
+        '200':
+          description: Endereço atualizado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Endereco' }
+        '400': { $ref: '#/components/responses/DadosInvalidos' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+    delete:
+      tags: [usuarios]
+      operationId: removerEndereco
+      summary: Remove um endereço do usuário logado
+      responses:
+        '204': { description: Removido }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+
+  /categorias:
+    get:
+      tags: [catalogo]
+      operationId: listarCategorias
+      summary: Lista as categorias
+      security: []
+      responses:
+        '200':
+          description: Categorias
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Categoria' }
+    post:
+      tags: [catalogo]
+      operationId: criarCategoria
+      summary: Cria uma categoria (ADMIN)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CategoriaEntrada' }
+      responses:
+        '201':
+          description: Categoria criada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Categoria' }
+        '400': { $ref: '#/components/responses/DadosInvalidos' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+
+  /categorias/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [catalogo]
+      operationId: buscarCategoria
+      summary: Busca uma categoria
+      security: []
+      responses:
+        '200':
+          description: Categoria
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Categoria' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+    put:
+      tags: [catalogo]
+      operationId: atualizarCategoria
+      summary: Atualiza nome e categoria-mãe (ADMIN)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CategoriaEntrada' }
+      responses:
+        '200':
+          description: Categoria atualizada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Categoria' }
+        '400': { $ref: '#/components/responses/DadosInvalidos' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+    delete:
+      tags: [catalogo]
+      operationId: removerCategoria
+      summary: Remove uma categoria sem subcategorias nem produtos (ADMIN)
+      responses:
+        '204': { description: Removida }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflito' }
+
+  /produtos:
+    get:
+      tags: [catalogo]
+      operationId: listarProdutos
+      summary: Lista produtos ativos, paginado
+      security: []
+      parameters:
+        - name: busca
+          in: query
+          description: Trecho do nome do produto
+          schema: { type: string }
+        - name: categoriaId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: page
+          in: query
+          description: Página, começando em 0
+          schema: { type: integer, minimum: 0, default: 0 }
+        - name: size
+          in: query
+          description: Quantidade por página
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        - name: sort
+          in: query
+          description: Campo e direção, ex. `nome,asc`
+          schema: { type: string, default: nome }
+      responses:
+        '200':
+          description: Página de produtos
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaginaDeProdutos' }
+    post:
+      tags: [catalogo]
+      operationId: criarProduto
+      summary: Cria um produto com seus preços (ADMIN)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProdutoEntrada' }
+      responses:
+        '201':
+          description: Produto criado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Produto' }
+        '400': { $ref: '#/components/responses/DadosInvalidos' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '409': { $ref: '#/components/responses/Conflito' }
+
+  /produtos/importacao:
+    post:
+      tags: [catalogo]
+      operationId: importarProdutos
+      summary: Carga de produtos por CSV (ADMIN)
+      description: |
+        Arquivo CSV em UTF-8, separado por `;`, com o cabeçalho
+        `sku;nome;descricao;categoria;preco_varejo;preco_atacado;qt_atacado;imagem_url`.
+        Obrigatórias: `sku`, `nome`, `preco_varejo`. `categoria` é o nome de uma categoria existente.
+        Decimal com vírgula ou ponto. Até 1.000 linhas. Cada linha é independente: as válidas são criadas
+        e as inválidas voltam em `erros`. SKU já cadastrado é erro da linha (não atualiza produto).
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [arquivo]
+              properties:
+                arquivo: { type: string, format: binary }
+      responses:
+        '200':
+          description: Relatório da importação
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ResultadoImportacao' }
+        '400': { $ref: '#/components/responses/DadosInvalidos' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+
+  /produtos/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [catalogo]
+      operationId: buscarProduto
+      summary: Busca um produto, inclusive inativo
+      security: []
+      responses:
+        '200':
+          description: Produto
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Produto' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+    put:
+      tags: [catalogo]
+      operationId: atualizarProduto
+      summary: Substitui os dados e os preços do produto (ADMIN)
+      description: O `sku` é imutável; enviar um SKU diferente do atual responde 400.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProdutoEntrada' }
+      responses:
+        '200':
+          description: Produto atualizado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Produto' }
+        '400': { $ref: '#/components/responses/DadosInvalidos' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflito' }
+    delete:
+      tags: [catalogo]
+      operationId: desativarProduto
+      summary: Desativa o produto (remoção lógica, ADMIN)
+      responses:
+        '204': { description: Desativado }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+
+  /estoque:
+    get:
+      tags: [estoque]
+      operationId: listarEstoque
+      summary: Saldo dos produtos (todos ou os informados)
+      security: []
+      parameters:
+        - name: produtoIds
+          in: query
+          style: form
+          explode: false
+          description: Ids separados por vírgula; vazio lista todos
+          schema:
+            type: array
+            items: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Saldos
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ItemEstoque' }
+
+  /estoque/{produtoId}:
+    parameters:
+      - name: produtoId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [estoque]
+      operationId: buscarEstoque
+      summary: Saldo de um produto (0 quando nunca foi ajustado)
+      security: []
+      responses:
+        '200':
+          description: Saldo
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ItemEstoque' }
+    put:
+      tags: [estoque]
+      operationId: ajustarEstoque
+      summary: Define o saldo disponível (ADMIN)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AjusteEstoqueEntrada' }
+      responses:
+        '200':
+          description: Saldo ajustado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ItemEstoque' }
+        '400': { $ref: '#/components/responses/DadosInvalidos' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+
+  /pedidos/frete:
+    get:
+      tags: [pedidos]
+      operationId: calcularFrete
+      summary: Frete e prazo pela região do CEP
+      security: []
+      parameters:
+        - name: cep
+          in: query
+          required: true
+          schema: { type: string, pattern: '^\d{8}$' }
+      responses:
+        '200':
+          description: Frete da região
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FreteRegiao' }
+        '400': { $ref: '#/components/responses/DadosInvalidos' }
+
+  /pedidos:
+    get:
+      tags: [pedidos]
+      operationId: listarMeusPedidos
+      summary: Pedidos do usuário logado, mais recentes primeiro
+      responses:
+        '200':
+          description: Pedidos
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Pedido' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+    post:
+      tags: [pedidos]
+      operationId: criarPedido
+      summary: Cria o pedido PENDENTE e inicia a Saga
+      description: |
+        O preço de cada item vem do catálogo no momento da compra. Quando a quantidade atinge o
+        `qtAtacado` do produto, todas as unidades do item usam o preço de ATACADO.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NovoPedidoEntrada' }
+      responses:
+        '201':
+          description: Pedido criado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Pedido' }
+        '400': { $ref: '#/components/responses/DadosInvalidos' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '502':
+          description: Catálogo indisponível para consultar o preço
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Erro' }
+
+  /pedidos/{id}:
+    get:
+      tags: [pedidos]
+      operationId: buscarPedido
+      summary: Busca um pedido do usuário logado (ADMIN vê qualquer um)
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Pedido
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Pedido' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+
+  /admin/pedidos:
+    get:
+      tags: [pedidos]
+      operationId: listarTodosPedidos
+      summary: Todos os pedidos, mais recentes primeiro (ADMIN)
+      responses:
+        '200':
+          description: Pedidos
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Pedido' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+
+  /admin/pedidos/{id}/envio:
+    post:
+      tags: [pedidos]
+      operationId: registrarEnvio
+      summary: Marca o pedido PAGO como ENVIADO (ADMIN)
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EnvioEntrada' }
+      responses:
+        '200':
+          description: Pedido enviado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Pedido' }
+        '400': { $ref: '#/components/responses/DadosInvalidos' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflito' }
+
+  /admin/pedidos/{id}/entrega:
+    post:
+      tags: [pedidos]
+      operationId: registrarEntrega
+      summary: Marca o pedido ENVIADO como ENTREGUE (ADMIN)
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Pedido entregue
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Pedido' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflito' }
+
+  /pagamentos/pedido/{pedidoId}:
+    get:
+      tags: [pagamentos]
+      operationId: buscarTransacaoDoPedido
+      summary: Transação de pagamento de um pedido
+      parameters:
+        - name: pedidoId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Transação
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Transacao' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+
+  /pagamentos/admin/transacoes:
+    get:
+      tags: [pagamentos]
+      operationId: listarTransacoesAdmin
+      summary: Lista todas as transações de pagamento, mais recentes primeiro (ADMIN)
+      responses:
+        '200':
+          description: Transações de pagamento
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Transacao' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+
+  /pagamentos/admin/mock:
+    get:
+      tags: [pagamentos]
+      operationId: consultarGatewayMock
+      summary: Modo do gateway simulado e estado do circuito Pagamentos -> Gateway (ADMIN)
+      responses:
+        '200':
+          description: Estado atual
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EstadoGatewayMock' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+    post:
+      tags: [pagamentos]
+      operationId: configurarGatewayMock
+      summary: Troca o modo do gateway simulado (ADMIN)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConfiguracaoGatewayMock' }
+      responses:
+        '200':
+          description: Modo aplicado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EstadoGatewayMock' }
+        '400': { $ref: '#/components/responses/DadosInvalidos' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '502':
+          description: O gateway simulado não respondeu
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Erro' }
+
+  /logistica/entregas/{pedidoId}:
+    get:
+      tags: [logistica]
+      operationId: rastrearEntrega
+      summary: Entrega do pedido e trajeto do veículo (dono do pedido ou ADMIN)
+      parameters:
+        - name: pedidoId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Entrega e trajeto
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Rastreio' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+
+  /logistica/admin/veiculos:
+    get:
+      tags: [logistica]
+      operationId: listarVeiculos
+      summary: Frota IoT e situação de cada veículo (ADMIN)
+      responses:
+        '200':
+          description: Veículos
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Veiculo' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT RS256 emitido por /auth/login, com a claim `papel` (CLIENTE ou ADMIN)
+
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+
+  responses:
+    DadosInvalidos:
+      description: Dados inválidos ou regra de negócio violada
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Erro' }
+    NaoAutenticado:
+      description: Sem token, token inválido ou credenciais erradas
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Erro' }
+    SemPermissao:
+      description: Papel sem acesso ao recurso
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Erro' }
+    NaoEncontrado:
+      description: Recurso não encontrado
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Erro' }
+    Conflito:
+      description: Conflito com o estado atual (duplicado ou transição de status inválida)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Erro' }
+
+  schemas:
+    Erro:
+      type: object
+      description: Formato padrão de erro do Spring Boot
+      required: [timestamp, status, error, message, path]
+      properties:
+        timestamp: { type: string, format: date-time }
+        status: { type: integer }
+        error: { type: string }
+        message: { type: string }
+        path: { type: string }
+
+    # ---------- Usuários ----------
+    Papel:
+      type: string
+      enum: [CLIENTE, ADMIN]
+
+    Usuario:
+      type: object
+      required: [id, email, nome, papel, criadoEm]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email }
+        nome: { type: string }
+        papel: { $ref: '#/components/schemas/Papel' }
+        criadoEm: { type: string, format: date-time }
+
+    CadastroEntrada:
+      type: object
+      required: [nome, email, senha]
+      properties:
+        nome: { type: string, minLength: 1 }
+        email: { type: string, format: email }
+        senha: { type: string, minLength: 8, maxLength: 72 }
+
+    AtualizarPerfilEntrada:
+      type: object
+      required: [nome, email]
+      properties:
+        nome: { type: string, minLength: 1 }
+        email: { type: string, format: email }
+        novaSenha: { type: [string, 'null'], minLength: 8, maxLength: 72 }
+
+    LoginEntrada:
+      type: object
+      required: [email, senha]
+      properties:
+        email: { type: string, minLength: 1 }
+        senha: { type: string, minLength: 1 }
+
+    TokenDeAcesso:
+      type: object
+      required: [token, expiraEmMinutos]
+      properties:
+        token: { type: string }
+        expiraEmMinutos: { type: integer }
+
+    EnderecoEntrada:
+      type: object
+      required: [cep, logradouro, numero, bairro, cidade, uf]
+      properties:
+        cep: { type: string, pattern: '^\d{8}$' }
+        logradouro: { type: string, minLength: 1 }
+        numero: { type: string, minLength: 1 }
+        complemento: { type: [string, 'null'] }
+        bairro: { type: string, minLength: 1 }
+        cidade: { type: string, minLength: 1 }
+        uf: { type: string, pattern: '^[A-Z]{2}$' }
+
+    Endereco:
+      type: object
+      required: [id, cep, logradouro, numero, complemento, bairro, cidade, uf]
+      properties:
+        id: { type: string, format: uuid }
+        cep: { type: string }
+        logradouro: { type: string }
+        numero: { type: string }
+        complemento: { type: [string, 'null'] }
+        bairro: { type: string }
+        cidade: { type: string }
+        uf: { type: string }
+
+    # ---------- Catálogo ----------
+    Categoria:
+      type: object
+      required: [id, nome, paiId]
+      properties:
+        id: { type: string, format: uuid }
+        nome: { type: string }
+        paiId:
+          type: [string, 'null']
+          format: uuid
+          description: Categoria-mãe
+
+    CategoriaEntrada:
+      type: object
+      required: [nome]
+      properties:
+        nome: { type: string, minLength: 1 }
+        paiId: { type: [string, 'null'], format: uuid }
+
+    TipoPreco:
+      type: integer
+      enum: [1, 2]
+      description: 1 = VAREJO, 2 = ATACADO
+
+    ItemPreco:
+      type: object
+      required: [tipo, preco]
+      properties:
+        tipo: { $ref: '#/components/schemas/TipoPreco' }
+        preco: { type: number, minimum: 0 }
+
+    Produto:
+      type: object
+      required:
+        [id, sku, nome, descricao, imagemUrl, categoriaId, qtAtacado, precos, atributos, ativo, criadoEm, atualizadoEm]
+      properties:
+        id: { type: string, format: uuid }
+        sku: { type: string }
+        nome: { type: string }
+        descricao: { type: [string, 'null'] }
+        imagemUrl: { type: [string, 'null'] }
+        categoriaId: { type: [string, 'null'], format: uuid }
+        qtAtacado:
+          type: [integer, 'null']
+          description: Quantidade mínima de atacado; `null` quando o produto só vende no varejo
+        precos:
+          type: array
+          items: { $ref: '#/components/schemas/ItemPreco' }
+        atributos:
+          type: [object, 'null']
+          additionalProperties: true
+          description: Atributos variáveis por tipo de produto (cor, tamanho...)
+        ativo: { type: boolean }
+        criadoEm: { type: string, format: date-time }
+        atualizadoEm: { type: string, format: date-time }
+
+    ProdutoEntrada:
+      type: object
+      description: |
+        Precisa do preço de VAREJO. Preço de ATACADO exige `qtAtacado` >= 2 e deve ser menor que o de varejo.
+      required: [sku, nome, precos]
+      properties:
+        sku: { type: string, minLength: 1 }
+        nome: { type: string, minLength: 1 }
+        descricao: { type: [string, 'null'] }
+        imagemUrl: { type: [string, 'null'] }
+        categoriaId: { type: [string, 'null'], format: uuid }
+        qtAtacado: { type: [integer, 'null'], minimum: 2 }
+        precos:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/ItemPreco' }
+        atributos:
+          type: [object, 'null']
+          additionalProperties: true
+        ativo: { type: boolean, default: true }
+
+    PaginaDeProdutos:
+      type: object
+      required: [content, page]
+      properties:
+        content:
+          type: array
+          items: { $ref: '#/components/schemas/Produto' }
+        page:
+          type: object
+          required: [size, number, totalElements, totalPages]
+          properties:
+            size: { type: integer }
+            number: { type: integer }
+            totalElements: { type: integer }
+            totalPages: { type: integer }
+
+    ResultadoImportacao:
+      type: object
+      required: [total, criados, erros]
+      properties:
+        total: { type: integer, description: Linhas de dados no arquivo (sem o cabeçalho) }
+        criados: { type: integer }
+        erros:
+          type: array
+          items:
+            type: object
+            required: [linha, sku, mensagem]
+            properties:
+              linha: { type: integer, description: Linha no arquivo, contando o cabeçalho como 1 }
+              sku: { type: string }
+              mensagem: { type: string }
+
+    # ---------- Estoque ----------
+    ItemEstoque:
+      type: object
+      required: [produtoId, disponivel, atualizadoEm]
+      properties:
+        produtoId: { type: string, format: uuid }
+        disponivel: { type: integer, minimum: 0 }
+        atualizadoEm: { type: string, format: date-time }
+
+    AjusteEstoqueEntrada:
+      type: object
+      required: [disponivel]
+      properties:
+        disponivel: { type: integer, minimum: 0 }
+
+    # ---------- Pedidos ----------
+    StatusPedido:
+      type: string
+      enum: [PENDENTE, PAGO, ENVIADO, ENTREGUE, CANCELADO]
+
+    FreteRegiao:
+      type: object
+      required: [digito, valor, prazoDias]
+      properties:
+        digito: { type: string, description: Primeiro dígito do CEP }
+        valor: { type: number }
+        prazoDias: { type: integer }
+
+    NovoPedidoEntrada:
+      type: object
+      required: [enderecoEntrega, itens]
+      properties:
+        enderecoEntrega: { $ref: '#/components/schemas/EnderecoEntrada' }
+        itens:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [produtoId, quantidade]
+            properties:
+              produtoId: { type: string, format: uuid }
+              quantidade: { type: integer, minimum: 1 }
+
+    EnderecoEntrega:
+      type: object
+      description: Cópia do endereço gravada no pedido no momento da compra
+      required: [cep, logradouro, numero, complemento, bairro, cidade, uf]
+      properties:
+        cep: { type: string }
+        logradouro: { type: string }
+        numero: { type: string }
+        complemento: { type: [string, 'null'] }
+        bairro: { type: string }
+        cidade: { type: string }
+        uf: { type: string }
+
+    PedidoItem:
+      type: object
+      description: Nome, modalidade e preço gravados no momento da compra
+      required: [id, produtoId, nomeProduto, imagemUrl, quantidade, tipoPreco, precoUnitario]
+      properties:
+        id: { type: string, format: uuid }
+        produtoId: { type: string, format: uuid }
+        nomeProduto: { type: string }
+        imagemUrl: { type: [string, 'null'] }
+        quantidade: { type: integer, minimum: 1 }
+        tipoPreco: { $ref: '#/components/schemas/TipoPreco' }
+        precoUnitario: { type: number }
+
+    Pedido:
+      type: object
+      required:
+        - id
+        - usuarioId
+        - status
+        - valor
+        - freteValor
+        - prazoEntregaDias
+        - enderecoEntrega
+        - codigoRastreio
+        - motivoCancelamento
+        - reembolsadoEm
+        - enviadoEm
+        - entregueEm
+        - itens
+        - criadoEm
+        - atualizadoEm
+      properties:
+        id: { type: string, format: uuid }
+        usuarioId: { type: string, format: uuid }
+        status: { $ref: '#/components/schemas/StatusPedido' }
+        valor: { type: number, description: Itens + frete }
+        freteValor: { type: number }
+        prazoEntregaDias: { type: [integer, 'null'] }
+        enderecoEntrega: { $ref: '#/components/schemas/EnderecoEntrega' }
+        codigoRastreio: { type: [string, 'null'] }
+        motivoCancelamento:
+          type: [string, 'null']
+          description: ESTOQUE_INDISPONIVEL, PAGAMENTO_FALHOU ou PEDIDO_EXPIRADO
+        reembolsadoEm: { type: [string, 'null'], format: date-time }
+        enviadoEm: { type: [string, 'null'], format: date-time }
+        entregueEm: { type: [string, 'null'], format: date-time }
+        itens:
+          type: array
+          items: { $ref: '#/components/schemas/PedidoItem' }
+        criadoEm: { type: string, format: date-time }
+        atualizadoEm: { type: string, format: date-time }
+
+    EnvioEntrada:
+      type: object
+      required: [codigoRastreio]
+      properties:
+        codigoRastreio: { type: string, minLength: 1 }
+
+    # ---------- Pagamentos ----------
+    StatusTransacao:
+      type: string
+      enum: [PENDENTE, APROVADO, RECUSADO, REEMBOLSADO]
+
+    Transacao:
+      type: object
+      description: |
+        Nasce PENDENTE; um worker chama o gateway externo de forma assíncrona.
+        Falha técnica mantém PENDENTE e reagenda (`proximaTentativaEm`); na 5ª vira RECUSADO.
+      required: [id, pedidoId, valor, gatewayId, status, motivo, tentativas, proximaTentativaEm, criadoEm, atualizadoEm]
+      properties:
+        id: { type: string, format: uuid }
+        pedidoId: { type: string, format: uuid }
+        valor: { type: number }
+        gatewayId: { type: [string, 'null'] }
+        status: { $ref: '#/components/schemas/StatusTransacao' }
+        motivo:
+          type: [string, 'null']
+          description: RECUSADO_PELO_GATEWAY, GATEWAY_INDISPONIVEL ou PEDIDO_CANCELADO
+        tentativas: { type: integer, description: Chamadas ao gateway que chegaram a acontecer }
+        proximaTentativaEm: { type: [string, 'null'], format: date-time }
+        criadoEm: { type: string, format: date-time }
+        atualizadoEm: { type: string, format: date-time }
+
+    ModoGateway:
+      type: string
+      enum: [APROVAR, RECUSAR, FALHAR, LENTO]
+      description: |
+        APROVAR e RECUSAR respondem na hora. FALHAR responde 503 e LENTO demora 5s (estoura o timeout):
+        os dois contam como falha técnica e abrem o circuito.
+
+    EstadoCircuito:
+      type: string
+      enum: [CLOSED, OPEN, HALF_OPEN, DISABLED, FORCED_OPEN, METRICS_ONLY]
+
+    ConfiguracaoGatewayMock:
+      type: object
+      required: [modo]
+      properties:
+        modo: { $ref: '#/components/schemas/ModoGateway' }
+
+    EstadoGatewayMock:
+      type: object
+      required: [modo, circuito]
+      properties:
+        modo:
+          oneOf:
+            - { $ref: '#/components/schemas/ModoGateway' }
+            - { type: 'null' }
+          description: '`null` quando o gateway simulado não respondeu'
+        circuito: { $ref: '#/components/schemas/EstadoCircuito' }
+
+    # ---------- Logística ----------
+    StatusEntrega:
+      type: string
+      enum: [EM_TRANSITO, ENTREGUE]
+
+    Entrega:
+      type: object
+      required:
+        - pedidoId
+        - usuarioId
+        - veiculoId
+        - codigoRastreio
+        - status
+        - ultimaLatitude
+        - ultimaLongitude
+        - ultimaTemperatura
+        - ultimaLeituraEm
+        - criadoEm
+        - entregueEm
+      properties:
+        pedidoId: { type: string, format: uuid }
+        usuarioId: { type: string, format: uuid }
+        veiculoId: { type: string }
+        codigoRastreio: { type: [string, 'null'] }
+        status: { $ref: '#/components/schemas/StatusEntrega' }
+        ultimaLatitude: { type: [number, 'null'] }
+        ultimaLongitude: { type: [number, 'null'] }
+        ultimaTemperatura: { type: [number, 'null'], description: Temperatura do baú em °C }
+        ultimaLeituraEm: { type: [string, 'null'], format: date-time }
+        criadoEm: { type: string, format: date-time }
+        entregueEm: { type: [string, 'null'], format: date-time }
+
+    Leitura:
+      type: object
+      description: Telemetria publicada pelo veículo via MQTT
+      required: [id, pedidoId, veiculoId, latitude, longitude, temperatura, lidoEm]
+      properties:
+        id: { type: integer }
+        pedidoId: { type: string, format: uuid }
+        veiculoId: { type: string }
+        latitude: { type: number }
+        longitude: { type: number }
+        temperatura: { type: [number, 'null'] }
+        lidoEm: { type: string, format: date-time }
+
+    Rastreio:
+      type: object
+      required: [entrega, trajeto]
+      properties:
+        entrega: { $ref: '#/components/schemas/Entrega' }
+        trajeto:
+          type: array
+          description: Até 300 leituras, da mais antiga à mais recente
+          items: { $ref: '#/components/schemas/Leitura' }
+
+    Veiculo:
+      type: object
+      required: [id, status, atualizadoEm]
+      properties:
+        id: { type: string }
+        status:
+          type: string
+          enum: [ONLINE, OFFLINE]
+          description: OFFLINE é publicado pelo broker (Last Will) quando o veículo cai sem avisar
+        atualizadoEm: { type: string, format: date-time }

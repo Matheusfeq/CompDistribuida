@@ -1,0 +1,11 @@
+node_modules/
+dist/
+dist-ssr/
+.vite/
+.git/
+*.log
+*.tsbuildinfo
+.eslintcache
+.env.local
+.env.*.local
+Dockerfile

@@ -1,91 +1,105 @@
 # DistriCommerce
 
-E-commerce distribuído da disciplina de Sistemas Distribuídos. Fase 1: serviços de **Usuários** e **Produtos** em Java 21 + Spring Boot, PostgreSQL, Docker e Kubernetes (minikube).
+E-commerce distribuído da disciplina de Sistemas Distribuídos (Varejo & Atacado).
+- **Fase 1 (Semanas 1 e 2)**: serviços de **Usuários** e **Produtos** em Java 21 + Spring Boot, PostgreSQL, Docker e Kubernetes (minikube).
+- **Fase 2 (Semanas 3 e 4)**: evolução do **Catálogo de Preços** (`1 = VAREJO`, `2 = ATACADO` + `qt_atacado`), **API Gateway** (`:8080`), serviços da Saga coreografada via **Apache Kafka** (**Pedidos**, **Estoque**, **Pagamentos**) e **Frontend** básico em React + Vite + Tailwind (`:3000`).
+- **Fase 3 (Semanas 5 e 6)**: **Circuit Breaker e resiliência** (Resilience4j em `Pedidos → Produtos` e `Pagamentos → Gateway`, retry com DLT e idempotência nos consumidores Kafka), **pagamento assíncrono** com gateway externo simulado e **logística com IoT via MQTT** (serviço `logistica`, broker Mosquitto e caminhões simulados). No catálogo: carga de produtos por CSV e SKU imutável.
 
-- Requisitos: [docs/requisitos.md](docs/requisitos.md)
-- Decisões e pendências: [docs/decisoes.md](docs/decisoes.md)
+Documentação:
+- Glossário do domínio: [GLOSSARY.md](GLOSSARY.md)
+- Contrato da API (OpenAPI): [shared/openapi.yaml](shared/openapi.yaml)
+- Regras de arquitetura do frontend e do backend: [.agents/rules/arquitetura.md](.agents/rules/arquitetura.md)
 
 ## Estrutura
 
-```
-services/
-  usuarios/   cadastro, login (JWT) e endereços      porta 8081
-  produtos/   catálogo de produtos e categorias       porta 8082
-infra/
-  postgres/init.sh   cria um usuário e um schema por serviço
-  k8s/               manifests do minikube
-  keys/              chaves do JWT (geradas, fora do git)
-scripts/
-  gerar-chaves.sh    gera o par RSA do JWT
-  k8s-deploy.sh      build + deploy no minikube
-```
+O repositório é dividido em duas partes, `backend/` (microsserviços e infraestrutura) e `frontend/` (SPA), ligadas pelo contrato da API em `shared/`. O `docker-compose.yml` fica na raiz porque sobe as duas juntas.
 
-Cada serviço segue o mesmo formato: `controller` → `services` → `repositories`, com as entidades em `model`.
+```
+backend/
+  services/
+    api-gateway/  Spring Cloud Gateway + CORS + validação JWT RS256   porta 8080
+    usuarios/     cadastro, login (JWT) e endereços                   porta 8081
+    produtos/     catálogo de produtos, categorias e preços (1/2)     porta 8082
+    pedidos/      checkout, cálculo Varejo/Atacado, frete e Saga      porta 8083
+    estoque/      saldo por produto e reservas com TTL                porta 8084
+    pagamentos/   cobrança assíncrona (worker + circuit breaker) e reembolso  porta 8085
+    logistica/    entregas: ponte Kafka <-> MQTT com os veículos IoT  porta 8086
+    gateway-pagamento/  gateway de pagamento externo simulado     porta 8087
+  iot-simulador/  caminhões de entrega simulados (Python + MQTT)
+  infra/
+    postgres/init.sh   cria um usuário e um schema isolado por serviço
+    mosquitto/         configuração do broker MQTT                porta 1883
+    k8s/               manifests do minikube
+  scripts/        k8s-deploy.sh
+frontend/         SPA React + Vite + Tailwind + clsx                  porta 3000
+shared/           openapi.yaml: contrato da API entre backend e frontend (ver shared/README.md)
+docker-compose.yml
+.env.example      modelo das variáveis, já com as chaves RSA do JWT de desenvolvimento
+relatorios/       CSVs dos testes unitários, de carga e de estresse
+```
 
 ## Rodando com Docker Compose
 
-Pré-requisitos: Docker Desktop e Git Bash (para o `openssl`).
+Pré-requisito: Docker Desktop. Na raiz do projeto:
 
 ```bash
-./scripts/gerar-chaves.sh     # só na primeira vez
-docker compose up -d --build
+cp .env.example .env.local                         # só na primeira vez
+docker compose --env-file .env.local up -d --build
 ```
 
-Se a porta 8081 ou 8082 já estiver em uso na sua máquina: `USUARIOS_PORT=18081 docker compose up -d`.
+O `.env.local` fica fora do git. Ele já vem com as chaves do JWT de desenvolvimento copiadas do `.env.example`, e o compose as monta como arquivo em `/keys/` de cada serviço; não há nada para gerar. Sem o `--env-file .env.local`, o compose para com a mensagem de que as chaves estão faltando.
 
-Um ADMIN é criado na subida: `admin@districommerce.com` / `admin12345`.
+Para subir no minikube: `./backend/scripts/k8s-deploy.sh` (lê as chaves do mesmo `.env.local`).
 
-Para recriar o banco do zero: `docker compose down -v`.
-
-## Rodando no minikube
+Se estiver atualizando a partir do volume da Fase 1, recrie o volume do banco para que o `init.sh` crie os novos schemas (`pedidos`, `estoque`, `pagamentos`) e aplique a migration `V3` do catálogo:
 
 ```bash
-minikube start --memory=3000
-./scripts/gerar-chaves.sh     # se ainda não gerou
-./scripts/k8s-deploy.sh
-minikube tunnel               # em outro terminal; expõe o Ingress em http://127.0.0.1
+docker compose --env-file .env.local down -v
+docker compose --env-file .env.local up -d --build
 ```
 
-Com o tunnel ativo, as rotas abaixo ficam em `http://127.0.0.1/...` (o Ingress encaminha para o serviço certo).
+Se estiver atualizando a partir do volume das Semanas 3 e 4 e quiser **manter os dados**, crie só o schema novo da Logística antes de subir o resto:
 
-## API
+```bash
+docker compose --env-file .env.local up -d postgres
+docker compose --env-file .env.local exec -T postgres psql -U postgres -d districommerce \
+  -c "CREATE ROLE logistica_svc LOGIN PASSWORD 'logistica_dev'" \
+  -c "CREATE SCHEMA logistica AUTHORIZATION logistica_svc"
+docker compose --env-file .env.local up -d --build
+```
+
+- **Frontend**: `http://localhost:3000`
+- **API Gateway**: `http://localhost:8080`
+- **Kafka UI**: `http://localhost:8090`. Em *Topics*, abra `pedidos-events`, `estoque-events`, `pagamentos-events` ou `logistica-events` e veja em *Messages* cada evento da Saga com o JSON completo. Mensagens que falharam 3 vezes ficam nos tópicos `<tópico>-dlt`.
+- **Circuit breakers**: `http://localhost:8083/actuator/circuitbreakers` (Pedidos → Produtos) e `http://localhost:8085/actuator/circuitbreakers` (Pagamentos → Gateway). O estado do segundo também aparece em *Admin → Gerenciar Pagamentos*.
+- **MQTT**: broker em `localhost:1883`. Para ver os caminhões ao vivo: `docker compose exec mosquitto mosquitto_sub -t 'districommerce/veiculos/#' -v`.
+- **ADMIN inicial**: `admin@districommerce.com` / `admin12345`
+- **CLIENTE inicial**: `cliente@districommerce.com` / `cliente12345` (já com endereço padrão cadastrado)
+
+## Rotas principais (via API Gateway `:8080`)
 
 | Método | Rota | Acesso |
 |---|---|---|
-| POST | `/auth/cadastro` | público |
-| POST | `/auth/login` | público |
-| GET | `/usuarios/me` | logado |
-| GET / POST | `/usuarios/me/enderecos` | logado |
-| DELETE | `/usuarios/me/enderecos/{id}` | logado |
-| GET | `/produtos?busca=&categoriaId=&page=&size=&sort=` | público |
-| GET | `/produtos/{id}` | público |
-| POST / PUT / DELETE | `/produtos`, `/produtos/{id}` | ADMIN |
-| GET | `/categorias`, `/categorias/{id}` | público |
-| POST / PUT / DELETE | `/categorias`, `/categorias/{id}` | ADMIN |
-| GET | `/actuator/health`, `/actuator/health/liveness`, `/actuator/health/readiness` | público |
+| POST | `/auth/cadastro`, `/auth/login` | público |
+| GET / POST / DELETE | `/usuarios/me`, `/usuarios/me/enderecos` | logado |
+| GET | `/produtos`, `/produtos/{id}`, `/categorias` | público |
+| POST / PUT / DELETE | `/produtos`, `/produtos/{id}`, `/categorias` | ADMIN |
+| GET | `/estoque`, `/estoque/{produtoId}` | público |
+| PUT | `/estoque/{produtoId}` | ADMIN |
+| GET | `/pedidos/frete?cep=60115000` | público |
+| POST / GET | `/pedidos`, `/pedidos/{id}` | logado |
+| GET / POST | `/admin/pedidos`, `/admin/pedidos/{id}/envio`, `/admin/pedidos/{id}/entrega` | ADMIN |
+| POST | `/produtos/importacao` (CSV, `multipart/form-data`) | ADMIN |
+| GET / POST | `/pagamentos/admin/mock` (modo do gateway e estado do circuito) | ADMIN |
+| GET | `/logistica/entregas/{pedidoId}` | dono do pedido ou ADMIN |
+| GET | `/logistica/admin/veiculos` | ADMIN |
 
-### Exemplo
+## Demonstração das Semanas 5 e 6
 
-```bash
-# cadastro e login
-curl -X POST localhost:8081/auth/cadastro -H "Content-Type: application/json" \
-  -d '{"nome":"Maria","email":"maria@teste.com","senha":"segredo123"}'
-TOKEN=$(curl -s -X POST localhost:8081/auth/login -H "Content-Type: application/json" \
-  -d '{"email":"maria@teste.com","senha":"segredo123"}' | sed 's/.*"token":"\([^"]*\)".*/\1/')
-curl localhost:8081/usuarios/me -H "Authorization: Bearer $TOKEN"
-
-# catálogo
-curl "localhost:8082/produtos?busca=smart&sort=preco,desc"
-
-# criar produto (precisa do token do ADMIN)
-ADMIN=$(curl -s -X POST localhost:8081/auth/login -H "Content-Type: application/json" \
-  -d '{"email":"admin@districommerce.com","senha":"admin12345"}' | sed 's/.*"token":"\([^"]*\)".*/\1/')
-curl -X POST localhost:8082/produtos -H "Authorization: Bearer $ADMIN" -H "Content-Type: application/json" \
-  -d '{"sku":"CAM-001","nome":"Camiseta","preco":59.90,"atributos":{"tamanho":"M","cor":"verde"}}'
-```
-
-## Como os serviços se relacionam
-
-- Cada serviço tem seu próprio schema no PostgreSQL e um usuário de banco que só enxerga esse schema.
-- Usuários assina o JWT com a **chave privada**. Produtos valida o token só com a **chave pública**, sem chamar Usuários.
-- O papel (`CLIENTE`/`ADMIN`) vai dentro do token, na claim `papel`.
+1. **Pagamento assíncrono**: faça um pedido. Ele aparece como *Processando compra* e vira *Pagamento aprovado* alguns segundos depois, quando o worker de Pagamentos recebe a resposta do gateway.
+2. **Circuit breaker no pagamento**: em *Admin → Gerenciar Pagamentos*, escolha **Fora do ar** e faça 2 ou 3 pedidos. O circuito vai para `OPEN` e as transações ficam `PENDENTE` sem chamar o gateway. Volte para **Aprovar**: depois de 20s o circuito passa para `HALF_OPEN` e `CLOSED`, e as cobranças pendentes são aprovadas sozinhas.
+3. **Circuit breaker no checkout**: `docker compose stop produtos` e tente comprar. As primeiras tentativas esperam o retry; depois o checkout responde 503 na hora. `docker compose start produtos` e, 15s depois, o checkout volta.
+4. **IoT**: em *Gerenciar Pedidos*, despache um pedido pago. Em *Minhas compras*, clique em *Acompanhar entrega* e veja o caminhão andar. Em cerca de 60s ele confirma a entrega e o pedido vira *Entregue* sem clique do admin.
+5. **Last Will**: `docker compose kill iot-simulador`. Em *Gerenciar Pedidos*, a frota fica `OFFLINE`. `docker compose start iot-simulador` traz de volta.
+6. **DLT**: publique uma mensagem inválida em `pedidos-events` pelo Kafka UI. Ela aparece em `pedidos-events-dlt`, com o motivo nos headers.
+7. **Carga por CSV**: em *Gerenciar Itens*, *Baixar modelo CSV* e depois *Importar CSV*. As linhas com erro voltam num relatório com o número da linha e o motivo.

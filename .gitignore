@@ -1,7 +1,27 @@
+# Java / Maven
 target/
 *.class
+
+# Frontend (Node / Vite)
+node_modules/
+dist/
+frontend/node_modules/
+frontend/dist/
+.vite/
+*.tsbuildinfo
+npm-debug.log*
+
+# IDEs e Sistema
 .idea/
 .vscode/
 *.iml
-infra/keys/*.pem
+.DS_Store
+
+# Variáveis locais (o modelo versionado é o .env.example)
+.env.local
+
+# Chaves e diretórios auxiliares locais
 replica_primaria/
+
+# Saída bruta do k6 e do docker stats (os CSVs versionados ficam em relatorios/)
+relatorios/brutos/

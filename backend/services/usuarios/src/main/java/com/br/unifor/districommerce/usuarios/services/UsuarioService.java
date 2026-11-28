@@ -1,0 +1,66 @@
+package com.br.unifor.districommerce.usuarios.services;
+
+import java.time.Instant;
+import java.util.UUID;
+
+import com.br.unifor.districommerce.usuarios.model.AtualizarPerfilRequest;
+import com.br.unifor.districommerce.usuarios.model.CadastroRequest;
+import com.br.unifor.districommerce.usuarios.model.LoginRequest;
+import com.br.unifor.districommerce.usuarios.model.TokenResponse;
+import com.br.unifor.districommerce.usuarios.model.Usuario;
+import com.br.unifor.districommerce.usuarios.repositories.UsuarioRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
+
+@Service
+@RequiredArgsConstructor
+public class UsuarioService {
+
+    private final UsuarioRepository repository;
+    private final PasswordEncoder passwordEncoder;
+    private final TokenService tokenService;
+
+    public Usuario cadastrar(CadastroRequest req, String papel) {
+        String email = req.email().trim().toLowerCase();
+        if (repository.existsByEmail(email)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "E-mail já cadastrado");
+        }
+        Usuario usuario = new Usuario();
+        usuario.setId(UUID.randomUUID());
+        usuario.setNome(req.nome().trim());
+        usuario.setEmail(email);
+        usuario.setSenhaHash(passwordEncoder.encode(req.senha()));
+        usuario.setPapel(papel);
+        usuario.setCriadoEm(Instant.now());
+        return repository.save(usuario);
+    }
+
+    public TokenResponse login(LoginRequest req) {
+        Usuario usuario = repository.findByEmail(req.email().trim().toLowerCase())
+                .filter(u -> passwordEncoder.matches(req.senha(), u.getSenhaHash()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "E-mail ou senha inválidos"));
+        return tokenService.gerar(usuario);
+    }
+
+    public Usuario buscar(UUID id) {
+        return repository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuário não encontrado"));
+    }
+
+    public Usuario atualizar(UUID id, AtualizarPerfilRequest req) {
+        Usuario usuario = buscar(id);
+        String novoEmail = req.email().trim().toLowerCase();
+        if (!novoEmail.equalsIgnoreCase(usuario.getEmail()) && repository.existsByEmail(novoEmail)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "E-mail já cadastrado por outro usuário");
+        }
+        usuario.setNome(req.nome().trim());
+        usuario.setEmail(novoEmail);
+        if (req.novaSenha() != null && !req.novaSenha().isBlank()) {
+            usuario.setSenhaHash(passwordEncoder.encode(req.novaSenha()));
+        }
+        return repository.save(usuario);
+    }
+}

@@ -1,0 +1,58 @@
+server:
+  port: 8084
+  error:
+    include-message: always
+
+spring:
+  application:
+    name: estoque
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/districommerce}
+    username: ${DB_USER:estoque_svc}
+    password: ${DB_PASSWORD:estoque_dev}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate.default_schema: estoque
+  flyway:
+    schemas: estoque
+    create-schemas: false
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: estoque-group
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          public-key-location: ${JWT_PUBLIC_KEY}
+          authorities-claim-name: papel
+          authority-prefix: ROLE_
+
+estoque:
+  reserva-ttl-minutos: ${RESERVA_TTL_MINUTOS:15}
+
+management:
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true   # histograma para p95/p99 no Prometheus
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db

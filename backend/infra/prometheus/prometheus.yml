@@ -1,0 +1,26 @@
+# Coleta as métricas (Micrometer) de cada serviço a cada 5s.
+# O k6 também escreve aqui por remote write (--web.enable-remote-write-receiver no compose).
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+scrape_configs:
+  - job_name: servicos
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["api-gateway:8080"]
+        labels: { servico: api-gateway }
+      - targets: ["usuarios:8081"]
+        labels: { servico: usuarios }
+      - targets: ["produtos:8082"]
+        labels: { servico: produtos }
+      - targets: ["pedidos:8083"]
+        labels: { servico: pedidos }
+      - targets: ["estoque:8084"]
+        labels: { servico: estoque }
+      - targets: ["pagamentos:8085"]
+        labels: { servico: pagamentos }
+      - targets: ["logistica:8086"]
+        labels: { servico: logistica }
+      - targets: ["gateway-pagamento:8087"]
+        labels: { servico: gateway-pagamento }

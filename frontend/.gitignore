@@ -1,0 +1,16 @@
+# Dependências e artefatos de build
+node_modules/
+dist/
+dist-ssr/
+.vite/
+
+# Caches e logs
+*.log
+npm-debug.log*
+*.tsbuildinfo
+.eslintcache
+
+# Ambientes locais
+.env.local
+.env.*.local
+.DS_Store

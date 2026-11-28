@@ -1,0 +1,52 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pedidos
+  namespace: districommerce
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: pedidos }
+  template:
+    metadata:
+      labels: { app: pedidos }
+    spec:
+      containers:
+        - name: pedidos
+          image: districommerce/pedidos:0.1
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8083
+          env:
+            - { name: DB_URL, value: "jdbc:postgresql://postgres:5432/districommerce" }
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: db-senhas, key: pedidos } }
+            - { name: KAFKA_BOOTSTRAP_SERVERS, value: "kafka:9092" }
+            - { name: PRODUTOS_URL, value: "http://produtos:8082" }
+            - { name: JWT_PUBLIC_KEY, value: "file:/keys/jwt-public.pem" }
+          volumeMounts:
+            - { name: chave-publica, mountPath: /keys/jwt-public.pem, subPath: jwt-public.pem, readOnly: true }
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 512Mi }
+          startupProbe:
+            httpGet: { path: /actuator/health/liveness, port: 8083 }
+            periodSeconds: 5
+            failureThreshold: 30
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: 8083 }
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: 8083 }
+      volumes:
+        - name: chave-publica
+          secret: { secretName: jwt-publica }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pedidos
+  namespace: districommerce
+spec:
+  selector: { app: pedidos }
+  ports:
+    - port: 8083
