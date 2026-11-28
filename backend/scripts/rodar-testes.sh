@@ -10,7 +10,7 @@ set -u
 export MSYS_NO_PATHCONV=1
 
 raiz="$(cd "$(dirname "$0")/../.." && (pwd -W 2>/dev/null || pwd))"
-servicos="${*:-estoque pedidos pagamentos usuarios}"
+servicos="${*:-usuarios produtos pedidos estoque pagamentos logistica}"
 falhou=0
 
 for servico in $servicos; do
