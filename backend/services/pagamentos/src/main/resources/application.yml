@@ -10,6 +10,9 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/districommerce}
     username: ${DB_USER:pagamentos_svc}
     password: ${DB_PASSWORD:pagamentos_dev}
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX:20}   # padrão do Hikari é 10: esgotou com 750 usuários no teste de estresse
+      connection-timeout: 10000              # sem conexão livre em 10 s, falha em vez de esperar 30 s
   jpa:
     open-in-view: false
     hibernate:

@@ -30,6 +30,9 @@ spec:
       containers:
         - name: postgres
           image: postgres:16-alpine
+          # Postgres único para todos: 6 serviços x 2 réplicas de cada x pool de 20 = 240 conexões.
+          # O padrão do Postgres (100) não comporta.
+          args: ["-c", "max_connections=300"]
           ports:
             - containerPort: 5432
           env:
