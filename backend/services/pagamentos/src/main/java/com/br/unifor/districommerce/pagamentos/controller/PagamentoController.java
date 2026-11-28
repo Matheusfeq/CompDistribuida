@@ -23,7 +23,9 @@ public class PagamentoController {
 
     private final PagamentoService pagamentoService;
 
-    @GetMapping("/pedido/{pedidoId}")
+    // Só ADMIN (regra /pagamentos/admin/** no SecurityConfig e no API Gateway): a transação não guarda
+    // o dono do pedido, então não há como restringir ao cliente dono.
+    @GetMapping("/admin/pedido/{pedidoId}")
     public Transacao buscarPorPedido(@PathVariable UUID pedidoId) {
         return pagamentoService.buscarPorPedido(pedidoId);
     }

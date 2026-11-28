@@ -343,14 +343,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/pagamentos/pedido/{pedidoId}": {
+    "/pagamentos/admin/pedido/{pedidoId}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Transação de pagamento de um pedido */
+        /** Transação de pagamento de um pedido (ADMIN) */
         get: operations["buscarTransacaoDoPedido"];
         put?: never;
         post?: never;
@@ -1566,6 +1566,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["NaoAutenticado"];
+            403: components["responses"]["SemPermissao"];
             404: components["responses"]["NaoEncontrado"];
         };
     };

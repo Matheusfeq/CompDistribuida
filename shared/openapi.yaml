@@ -570,11 +570,11 @@ paths:
         '404': { $ref: '#/components/responses/NaoEncontrado' }
         '409': { $ref: '#/components/responses/Conflito' }
 
-  /pagamentos/pedido/{pedidoId}:
+  /pagamentos/admin/pedido/{pedidoId}:
     get:
       tags: [pagamentos]
       operationId: buscarTransacaoDoPedido
-      summary: Transação de pagamento de um pedido
+      summary: Transação de pagamento de um pedido (ADMIN)
       parameters:
         - name: pedidoId
           in: path
@@ -587,6 +587,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Transacao' }
         '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
         '404': { $ref: '#/components/responses/NaoEncontrado' }
 
   /pagamentos/admin/transacoes:
