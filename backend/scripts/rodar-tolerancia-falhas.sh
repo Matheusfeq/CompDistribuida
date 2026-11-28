@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Testes de tolerância a falhas: carga constante de 20 usuários (k6) enquanto uma falha é injetada
-# num momento conhecido. Gera em relatorios/ o resumo por cenário, a linha do tempo (janelas de 5 s)
-# e os eventos tirados dos logs dos serviços (circuito abrindo/fechando, retentativas, serviço subindo).
+# num momento conhecido, exibindo os cenários e os logs de estado dos serviços em tempo real.
 #
 # Uso: ./backend/scripts/rodar-tolerancia-falhas.sh                (os 2 cenários, ~5 min)
+#      ./backend/scripts/rodar-tolerancia-falhas.sh pagamento-fora
 #      ./backend/scripts/rodar-tolerancia-falhas.sh estoque-fora
 #
 # Linha do tempo de cada cenário: 20 s normais, 30 s de falha, 60 s de observação da recuperação.
@@ -30,12 +30,11 @@ OBSERVACAO_S=60
 DURACAO_S=$(( ANTES_S + FALHA_S + OBSERVACAO_S ))
 PREPARO_S=12   # tempo para o k6 subir e rodar o setup antes do T0
 
-# Serviços cujos logs entram na linha do tempo de eventos
-SERVICOS_LOG="pedidos estoque pagamentos gateway-pagamento api-gateway"
+SERVICOS_LOG="pagamentos gateway-pagamento estoque pedidos api-gateway"
 
 python_apoio() {
   docker run --rm --network "$rede" -v "$raiz:/repo" -w /repo python:3.12-alpine \
-    python -B backend/scripts/tolerancia-falhas.py "$@"
+    python -u -B backend/scripts/tolerancia-falhas.py "$@"
 }
 
 esperar_ate() {
@@ -49,7 +48,7 @@ esperar_saude() {
     curl -fs "http://localhost:$porta/actuator/health/readiness" 2>/dev/null | grep -q '"UP"' && return 0
     sleep 2
   done
-  echo "    aviso: serviço na porta $porta não ficou pronto em 90 s"
+  echo "[aviso] serviço na porta $porta não ficou pronto em 90 s"
 }
 
 injetar() {   # injetar <cenario> <falhar|restaurar>
@@ -62,19 +61,107 @@ injetar() {   # injetar <cenario> <falhar|restaurar>
   esac
 }
 
+# Acompanha os logs de estado dos serviços em tempo real (a cada 1 s), sem travar quando um container
+# para/sobe e agrupando repetições ruidosas (circuito aberto / destino inacessível) por segundo.
+acompanhar_logs() {
+  local inicio_logs="$1" t0="$2" arquivo_parar="$3"
+  declare -A vistos=()
+  for s in $SERVICOS_LOG; do vistos[$s]=0; done
+
+  while true; do
+    local t_rel=$(( $(date +%s) - t0 ))
+    for s in $SERVICOS_LOG; do
+      local total novas
+      novas="$(docker logs --since "$inicio_logs" "districommerce-$s-1" 2>&1)" || continue
+      if [ -z "$novas" ]; then
+        total=0
+      else
+        total="$(printf '%s\n' "$novas" | wc -l | tr -d ' ')"
+      fi
+      if [ "$total" -gt "${vistos[$s]}" ]; then
+        printf '%s\n' "$novas" | tail -n +$(( vistos[$s] + 1 )) | awk -v svc="$s" -v t_rel="$t_rel" '
+          BEGIN {
+            etiqueta = (t_rel >= 0 ? "+" t_rel : t_rel) "s"
+          }
+          function corpo(linha,   idx) {
+            idx = index(linha, " : ")
+            if (idx > 0) return substr(linha, idx + 3)
+            return linha
+          }
+          /^[0-9]{4}-[0-9]{2}-[0-9]{2}T/ {
+            msg = corpo($0)
+            if (msg ~ /Circuito '\''.*'\'' mudou de estado:/ ||
+                msg ~ /Tentativa [0-9]+ de cobrança.*falhou/ ||
+                msg ~ /Gateway falhou [0-9]+ vezes/ ||
+                msg ~ /Modo do gateway:/ ||
+                msg ~ /Modo FALHAR: respondendo 503/ ||
+                msg ~ /Started [A-Za-z]+Application in/ ||
+                msg ~ /partitions (revoked|assigned):/ ||
+                msg ~ /Reserva .* expirou/ ||
+                msg ~ /já processado; ignorado/) {
+              printf "[%s] [%s] %s\n", etiqueta, svc, msg
+              fflush()
+            } else if (msg ~ /Circuito do gateway ABERTO/) {
+              abertos++
+            } else if (msg ~ /ResourceAccessException: I\/O error/) {
+              erros_conn++
+              if (match(msg, /http:\/\/[^"]+/)) alvo_conn = substr(msg, RSTART, RLENGTH)
+            } else if ($0 ~ / ERROR /) {
+              printf "[%s] [%s] ERROR: %s\n", etiqueta, svc, substr(msg, 1, 140)
+              fflush()
+            }
+          }
+          END {
+            if (abertos > 0) {
+              printf "[%s] [%s] Circuito do gateway ABERTO; cobranças reagendadas (x%d)\n", etiqueta, svc, abertos
+            }
+            if (erros_conn > 0) {
+              printf "[%s] [%s] Destino inacessível (%s) (x%d)\n", etiqueta, svc, (alvo_conn != "" ? alvo_conn : "I/O error"), erros_conn
+            }
+            fflush()
+          }
+        '
+        vistos[$s]=$total
+      fi
+    done
+    [ -f "$arquivo_parar" ] && break
+    sleep 1
+  done
+}
+
+monitor=""
+logs_pid=""
+k6=""
+limpar() {
+  [ -n "$logs_pid" ] && kill "$logs_pid" 2>/dev/null
+  [ -n "$monitor" ] && kill "$monitor" 2>/dev/null
+  [ -n "$k6" ] && kill "$k6" 2>/dev/null
+}
+trap limpar INT TERM
+
 falhou=0
 for cenario in $cenarios; do
-  echo "==> Cenário $cenario"
-  t0=$(( $(date +%s) + PREPARO_S ))
+  echo ""
+  echo "============================================================"
+  echo "Cenário: $cenario"
+  echo "============================================================"
+  echo "----- logs -----"
+
+  inicio_logs="$(date +%s)"
+  t0=$(( inicio_logs + PREPARO_S ))
   t_falha=$(( t0 + ANTES_S ))
   t_restaura=$(( t_falha + FALHA_S ))
   t_fim=$(( t0 + DURACAO_S ))
   parar="$brutos/.parar-monitor-$cenario"
-  rm -f "$parar"
+  parar_logs="$brutos/.parar-logs-$cenario"
+  rm -f "$parar" "$parar_logs"
 
-  # Monitor de pedidos presos e carga rodam em paralelo; a falha é injetada daqui, nos horários combinados
+  acompanhar_logs "$inicio_logs" "$t0" "$parar_logs" &
+  logs_pid=$!
+
   python_apoio monitorar "$cenario" "$t0" "relatorios/brutos/.parar-monitor-$cenario" &
   monitor=$!
+
   docker run --rm --network "$rede" \
     -v "$raiz/backend/scripts/tolerancia-falhas.js:/k6/tolerancia-falhas.js:ro" \
     -v "$brutos:/brutos" \
@@ -85,24 +172,24 @@ for cenario in $cenarios; do
       /k6/tolerancia-falhas.js &
   k6=$!
 
-  esperar_ate "$t_falha";    echo "    $(date +%T) falha injetada";  injetar "$cenario" falhar
-  esperar_ate "$t_restaura"; echo "    $(date +%T) restaurando";     injetar "$cenario" restaurar
-  wait "$k6"
+  esperar_ate "$t_falha"
+  echo "----- [+$(( t_falha - t0 ))s] falha injetada ($cenario) -----"
+  injetar "$cenario" falhar
+
+  esperar_ate "$t_restaura"
+  echo "----- [+$(( t_restaura - t0 ))s] restaurando ($cenario) -----"
+  injetar "$cenario" restaurar
+
+  wait "$k6"; k6=""
   touch "$parar"
-  echo "    $(date +%T) carga encerrada; aguardando a Saga concluir os pedidos (até 60 s)"
-  wait "$monitor"
-  rm -f "$parar"
+  echo "----- carga encerrada; aguardando a Saga concluir os pedidos (até 60 s) -----"
+  wait "$monitor"; monitor=""
+  touch "$parar_logs"
+  wait "$logs_pid"; logs_pid=""
 
-  # Logs dos serviços na janela do cenário (com horário), para extrair os eventos
-  mkdir -p "$brutos/logs-$cenario"
-  for servico in $SERVICOS_LOG; do
-    docker logs -t --since "$(( t0 - 5 ))" --until "$(date +%s)" "districommerce-$servico-1" \
-      > "$brutos/logs-$cenario/$servico.log" 2>&1
-  done
-
-  python_apoio relatorio "$cenario" "$t0" "$t_falha" "$t_restaura" "$t_fim" || falhou=1
-  grep -q "^$cenario;.*;FALHOU" "$raiz/relatorios/relatorio-tolerancia-falhas.csv" && falhou=1
+  echo "----- resumo ($cenario) -----"
+  python_apoio resumo "$cenario" "$t0" "$t_falha" "$t_restaura" "$t_fim" || falhou=1
+  rm -f "$parar" "$parar_logs" "$brutos/resumo-k6-falhas-$cenario.json"
 done
 
-echo "Relatórios em relatorios/: relatorio-tolerancia-falhas.csv, -linha-do-tempo.csv e -eventos.csv"
 exit $falhou
