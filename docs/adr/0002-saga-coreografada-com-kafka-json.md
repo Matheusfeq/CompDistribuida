@@ -1,3 +1,0 @@
-# Saga coreografada com Apache Kafka e JSON para o fluxo de Pedidos
-
-Adotamos uma Saga coreografada via Apache Kafka (mensagens em JSON, sem Schema Registry) entre `pedidos`, `estoque` e `pagamentos`, na qual o pedido só transita para `PAGO` após `EstoqueConfirmado` e usa `PedidoCancelado` como único gatilho de compensação. A alternativa de Saga orquestrada concentraria o estado em `pedidos`, mas o tornaria ponto único de acoplamento temporal; já a publicação direta via Kafka entra nas Semanas 3 e 4, ficando Outbox transacional, tabela `eventos_processados` e circuit breaker (Resilience4j) reservados para a entrega seguinte de tolerância a falhas.

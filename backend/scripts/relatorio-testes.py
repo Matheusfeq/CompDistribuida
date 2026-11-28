@@ -1,4 +1,4 @@
-"""Converte os relatórios XML do Surefire em docs/relatorio-testes.csv.
+"""Converte os relatórios XML do Surefire em relatorios/relatorio-testes.csv.
 
 Uso: python backend/scripts/relatorio-testes.py estoque pedidos pagamentos usuarios
 Formato pensado para o Excel em pt-BR: separador ';', BOM UTF-8.
@@ -10,7 +10,8 @@ import sys
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 
-SAIDA = os.path.join("docs", "relatorio-testes.csv")
+PASTA_SAIDA = "relatorios"
+SAIDA = os.path.join(PASTA_SAIDA, "relatorio-testes.csv")
 COLUNAS = ["servico", "classe", "teste", "status", "tempo_s", "executado_em", "mensagem"]
 
 
@@ -47,7 +48,7 @@ def main():
     servicos = sys.argv[1:]
     linhas = [linha for servico in servicos for linha in linhas_do_servico(servico)]
 
-    os.makedirs("docs", exist_ok=True)
+    os.makedirs(PASTA_SAIDA, exist_ok=True)
     with open(SAIDA, "w", newline="", encoding="utf-8-sig") as saida:
         escritor = csv.writer(saida, delimiter=";")
         escritor.writerow(COLUNAS)

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Roda os testes unitários dos serviços num container Maven (não precisa de Java local)
-# e gera docs/relatorio-testes.csv a partir dos relatórios do Surefire.
+# e gera relatorios/relatorio-testes.csv a partir dos relatórios do Surefire.
 #
 # Uso: ./backend/scripts/rodar-testes.sh                 (todos os serviços com testes)
 #      ./backend/scripts/rodar-testes.sh estoque pedidos  (só os informados)
@@ -24,7 +24,7 @@ for servico in $servicos; do
     mvn -B -q test || falhou=1
 done
 
-echo "==> Gerando docs/relatorio-testes.csv"
+echo "==> Gerando relatorios/relatorio-testes.csv"
 docker run --rm -v "$raiz:/repo" -w /repo python:3.12-alpine \
   python backend/scripts/relatorio-testes.py $servicos || falhou=1
 
