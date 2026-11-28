@@ -22,3 +22,6 @@ npm-debug.log*
 
 # Chaves e diretórios auxiliares locais
 replica_primaria/
+
+# Saída bruta do k6 e do docker stats (os CSVs versionados ficam em relatorios/)
+relatorios/brutos/
