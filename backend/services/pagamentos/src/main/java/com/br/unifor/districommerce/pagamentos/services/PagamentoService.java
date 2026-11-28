@@ -4,7 +4,6 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -24,7 +23,8 @@ import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.data.domain.Sort;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.kafka.core.KafkaTemplate;
@@ -48,7 +48,6 @@ public class PagamentoService {
 
     private static final Duration ESPERA_CIRCUITO_ABERTO = Duration.ofSeconds(15);
     private static final Duration BACKOFF_BASE = Duration.ofSeconds(5);
-    private static final int LOTE_POR_RODADA = 10;
 
     private final TransacaoRepository transacaoRepository;
     private final CancelamentoRecebidoRepository cancelamentoRepository;
@@ -61,10 +60,18 @@ public class PagamentoService {
     @Value("${pagamentos.max-tentativas:5}")
     private int maxTentativas;
 
+    /** Máximo de cobranças por rodada do worker (pagamentos.worker.lote). */
+    @Value("${pagamentos.worker.lote:50}")
+    private int lotePorRodada;
+
     // ---------- Consultas ----------
 
-    public List<Transacao> listarTodas() {
-        return transacaoRepository.findAll(Sort.by(Sort.Direction.DESC, "criadoEm"));
+    /** Listagem paginada do admin; status nulo ou em branco lista todas. */
+    public Page<Transacao> listar(String status, Pageable pageable) {
+        if (status == null || status.isBlank()) {
+            return transacaoRepository.findAll(pageable);
+        }
+        return transacaoRepository.findByStatus(status.trim().toUpperCase(), pageable);
     }
 
     public Transacao buscarPorPedido(UUID pedidoId) {
@@ -162,12 +169,13 @@ public class PagamentoService {
     // ---------- Worker: cobrança assíncrona ----------
 
     /**
-     * Roda nas 2 réplicas a cada 2s. Cada transação é processada na sua própria transação de banco,
+     * Roda nas 2 réplicas a cada pagamentos.worker.intervalo-ms (500 ms), cobrando até pagamentos.worker.lote
+     * transações por rodada (~100/s por réplica). Cada transação é processada na sua própria transação de banco,
      * com a linha travada (FOR UPDATE SKIP LOCKED), então uma réplica nunca pega a cobrança da outra.
      */
-    @Scheduled(fixedDelay = 2000)
+    @Scheduled(fixedDelayString = "${pagamentos.worker.intervalo-ms:500}")
     public void processarPendentes() {
-        for (int i = 0; i < LOTE_POR_RODADA; i++) {
+        for (int i = 0; i < lotePorRodada; i++) {
             Boolean processou = transactionTemplate.execute(status -> processarProximaPendente());
             if (!Boolean.TRUE.equals(processou)) {
                 return; // nada vencido para cobrar agora

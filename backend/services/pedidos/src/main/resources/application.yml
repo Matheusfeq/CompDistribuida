@@ -19,9 +19,15 @@ spring:
       ddl-auto: validate
     properties:
       hibernate.default_schema: pedidos
+      # Itens dos pedidos de uma página/lista carregados em lotes (1 consulta) em vez de 1 consulta por pedido (N+1)
+      hibernate.default_batch_fetch_size: 50
   flyway:
     schemas: pedidos
     create-schemas: false
+  data:
+    web:
+      pageable:
+        max-page-size: 100
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     consumer:

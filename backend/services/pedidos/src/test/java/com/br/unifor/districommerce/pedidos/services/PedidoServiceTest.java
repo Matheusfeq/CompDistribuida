@@ -19,6 +19,7 @@ import com.br.unifor.districommerce.pedidos.model.FreteRegiao;
 import com.br.unifor.districommerce.pedidos.model.NovoPedidoRequest;
 import com.br.unifor.districommerce.pedidos.model.Pedido;
 import com.br.unifor.districommerce.pedidos.model.ProdutoRemoto;
+import com.br.unifor.districommerce.pedidos.model.ResumoPedidos;
 import com.br.unifor.districommerce.pedidos.repositories.EventoProcessadoRepository;
 import com.br.unifor.districommerce.pedidos.repositories.FreteRegiaoRepository;
 import com.br.unifor.districommerce.pedidos.repositories.PedidoRepository;
@@ -30,6 +31,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.kafka.core.KafkaTemplate;
@@ -232,7 +236,78 @@ class PedidoServiceTest {
         verifyNoInteractions(pedidoRepository, kafkaTemplate);
     }
 
+    // ---------- Painel admin: listagem paginada e resumo ----------
+
+    @Test
+    void listagemAdminTrataFiltrosEmBrancoComoSemFiltro() {
+        when(pedidoRepository.buscarAdmin(any(), any(), any())).thenReturn(Page.empty());
+
+        service.listarAdmin("  ", "", PageRequest.of(2, 20));
+
+        verify(pedidoRepository).buscarAdmin(null, null, PageRequest.of(2, 20));
+    }
+
+    @Test
+    void listagemAdminNormalizaStatusEEscapaCuringasDaBusca() {
+        when(pedidoRepository.buscarAdmin(any(), any(), any())).thenReturn(Page.empty());
+
+        // "100%_" é texto digitado: não pode virar curinga do ILIKE
+        service.listarAdmin(" pago ", " 100%_ ", PageRequest.of(0, 20, Sort.by("valor")));
+
+        // ordenação pedida pelo cliente é ignorada: a consulta é sempre a mais recente primeiro
+        verify(pedidoRepository).buscarAdmin("PAGO", "100\\%\\_", PageRequest.of(0, 20));
+    }
+
+    @Test
+    void resumoSomaSoPedidosAprovadosNaReceitaENoTicketMedio() {
+        when(pedidoRepository.totaisPorStatus()).thenReturn(List.of(
+                total("PAGO", 2, "300.00"),
+                total("ENTREGUE", 1, "100.00"),
+                total("CANCELADO", 4, "999.00"),
+                total("PENDENTE", 3, "50.00")));
+
+        ResumoPedidos resumo = service.resumoAdmin();
+
+        assertThat(resumo.totalPedidos()).isEqualTo(10);
+        assertThat(resumo.qtdAprovados()).isEqualTo(3);
+        assertThat(resumo.receitaAprovada()).isEqualByComparingTo("400.00");
+        // 400 / 3 = 133,33
+        assertThat(resumo.ticketMedio()).isEqualByComparingTo("133.33");
+        // status sem pedido aparecem com 0
+        assertThat(resumo.porStatus()).containsEntry("ENVIADO", 0L).containsEntry("CANCELADO", 4L).hasSize(5);
+    }
+
+    @Test
+    void resumoSemPedidosNaoDividePorZero() {
+        when(pedidoRepository.totaisPorStatus()).thenReturn(List.of());
+
+        ResumoPedidos resumo = service.resumoAdmin();
+
+        assertThat(resumo.totalPedidos()).isZero();
+        assertThat(resumo.ticketMedio()).isEqualByComparingTo("0");
+        assertThat(resumo.porStatus().values()).containsOnly(0L);
+    }
+
     // ---------- Apoio ----------
+
+    private static PedidoRepository.TotalPorStatus total(String status, long quantidade, String valor) {
+        return new PedidoRepository.TotalPorStatus() {
+            @Override
+            public String getStatus() {
+                return status;
+            }
+
+            @Override
+            public long getQuantidade() {
+                return quantidade;
+            }
+
+            @Override
+            public BigDecimal getValor() {
+                return new BigDecimal(valor);
+            }
+        };
+    }
 
     private void prepararCheckout(ProdutoRemoto produto) {
         when(freteRepository.findById("6")).thenReturn(Optional.of(frete()));

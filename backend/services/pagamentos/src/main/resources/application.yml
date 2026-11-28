@@ -22,6 +22,10 @@ spring:
   flyway:
     schemas: pagamentos
     create-schemas: false
+  data:
+    web:
+      pageable:
+        max-page-size: 100
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     consumer:
@@ -43,6 +47,11 @@ spring:
 pagamentos:
   gateway-url: ${GATEWAY_PAGAMENTO_URL:http://localhost:8087}
   max-tentativas: 5   # falhas técnicas seguidas até desistir (GATEWAY_INDISPONIVEL)
+  # Vazão do worker de cobrança por réplica: até "lote" cobranças a cada "intervalo-ms" (~100/s).
+  # Com 10 a cada 2 s (~5/s) a Saga formava fila no teste de carga.
+  worker:
+    lote: ${PAGAMENTOS_WORKER_LOTE:50}
+    intervalo-ms: ${PAGAMENTOS_WORKER_INTERVALO_MS:500}
 
 # Pagamentos -> Gateway externo (GatewayPagamentoClient).
 resilience4j:
