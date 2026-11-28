@@ -41,7 +41,7 @@ pedidos:
   produtos-url: ${PRODUTOS_URL:http://localhost:8082}
   timeout-minutos: ${PEDIDO_TIMEOUT_MINUTOS:20}
 
-# Pedidos -> Produtos (ProdutoClient). Ver docs/decisoes.md, E.2.
+# Pedidos -> Produtos (ProdutoClient).
 resilience4j:
   circuitbreaker:
     instances:
@@ -69,10 +69,14 @@ resilience4j:
           - org.springframework.web.client.HttpServerErrorException
 
 management:
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true   # histograma para p95/p99 no Prometheus
   endpoints:
     web:
       exposure:
-        include: health,circuitbreakers,circuitbreakerevents
+        include: health,circuitbreakers,circuitbreakerevents,prometheus
   health:
     circuitbreakers:
       enabled: true

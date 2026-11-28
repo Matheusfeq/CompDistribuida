@@ -31,7 +31,7 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/auth/**", "/actuator/health/**", "/error").permitAll()
+                        .requestMatchers("/auth/**", "/actuator/health/**", "/actuator/prometheus", "/error").permitAll()
                         .anyRequest().authenticated())
                 // Valida o token com a chave pública (spring.security.oauth2.resourceserver.jwt.*)
                 .oauth2ResourceServer(rs -> rs.jwt(Customizer.withDefaults()));

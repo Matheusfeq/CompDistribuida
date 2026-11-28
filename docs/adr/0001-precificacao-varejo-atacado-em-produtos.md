@@ -1,3 +1,0 @@
-# Precificação de Varejo e Atacado dentro do serviço de Produtos
-
-Mantivemos as tabelas de preço por modalidade (`1 = VAREJO`, `2 = ATACADO`) e a quantidade mínima de atacado (`qt_atacado`) dentro do próprio serviço `produtos` (schema `catalogo`), em vez de criar um microsserviço `catalogo` separado. Apesar de o enunciado da disciplina citar "catálogo" como exemplo de serviço, na Fase 1 o serviço `produtos` já havia assumido o schema `catalogo`; manter produto, `qt_atacado` e suas modalidades de preço no mesmo agregado garante que nunca exista produto sem preço de varejo e evita chamadas distribuídas extras a cada listagem da vitrine ou leitura de preço pelo serviço de Pedidos.

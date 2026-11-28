@@ -43,10 +43,14 @@ logistica:
   veiculos: ${VEICULOS:caminhao-01,caminhao-02,caminhao-03}
 
 management:
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true   # histograma para p95/p99 no Prometheus
   endpoints:
     web:
       exposure:
-        include: health
+        include: health,prometheus
   endpoint:
     health:
       probes:

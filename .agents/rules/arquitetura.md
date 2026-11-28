@@ -1,6 +1,6 @@
 # Regra de arquitetura: frontend e backend
 
-Vale para todo código escrito neste repositório, por pessoa ou por agente. Descreve o padrão que já está em uso. Antes de fugir dele, registre a decisão em `docs/decisoes.md` (ou em um ADR em `docs/adr/`) e só depois mude esta regra e o código.
+Vale para todo código escrito neste repositório, por pessoa ou por agente. Descreve o padrão que já está em uso. Antes de fugir dele, mude primeiro esta regra e só depois o código.
 
 ## 1. Divisão do repositório
 
@@ -10,11 +10,11 @@ backend/     tudo que roda no servidor: microsserviços, infraestrutura e script
   infra/                postgres/init.sh, k8s/ (minikube)
   scripts/              k8s-deploy.sh
 frontend/    SPA React; único cliente da API
-shared/      openapi.yaml: contrato HTTP entre backend e frontend (ADR 0003)
+shared/      openapi.yaml: contrato HTTP entre backend e frontend
 docker-compose.yml      sobe backend e frontend juntos (fica na raiz por isso)
 .env.example            modelo das variáveis, com as chaves RSA do JWT de desenvolvimento (versionado)
 .env.local              cópia local do .env.example, fora do git; é o que o compose e o k8s-deploy.sh leem
-docs/, GLOSSARY.md      requisitos, decisões, ADRs e glossário
+GLOSSARY.md             glossário do domínio
 ```
 
 - Backend e frontend não compartilham código: o que os une é o **contrato** em `shared/openapi.yaml`, a API HTTP/JSON do Gateway (`:8080`).
@@ -75,10 +75,10 @@ src/main/resources/
 
 - Leitura síncrona só quando a decisão já existe (Pedidos lê o preço em Produtos por `RestClient`).
 - **Toda chamada HTTP entre serviços tem timeout** no `RestClient` e passa por **Circuit Breaker** (Resilience4j), numa classe `*Client` própria em `services/` (as anotações funcionam por proxy). Exemplos: `ProdutoClient`, `GatewayPagamentoClient`.
-- Todo o resto é **Saga coreografada via Kafka**, com JSON e sem Schema Registry (ADR 0002). Um tópico por serviço produtor (`pedidos-events`, `estoque-events`, `pagamentos-events`, `logistica-events`), chave = `pedido_id`.
+- Todo o resto é **Saga coreografada via Kafka**, com JSON e sem Schema Registry. Um tópico por serviço produtor (`pedidos-events`, `estoque-events`, `pagamentos-events`, `logistica-events`), chave = `pedido_id`.
 - **Listener Kafka não captura exceção**: o `DefaultErrorHandler` do `KafkaConfig` repete 3 vezes e manda ao `<tópico>-dlt`. Todo listener começa registrando o `event_id` em `eventos_processados` e ignora o evento repetido.
-- **MQTT só na borda com dispositivos IoT** (ADR 0004). Entre serviços, sempre Kafka.
-- Todo evento usa o envelope `{ event_id, tipo, versao, ocorrido_em, pedido_id, payload }`. O catálogo de eventos está em `docs/decisoes.md` (B.2). Evento novo entra lá primeiro.
+- **MQTT só na borda com dispositivos IoT**. Entre serviços, sempre Kafka.
+- Todo evento usa o envelope `{ event_id, tipo, versao, ocorrido_em, pedido_id, payload }`.
 - Compensação só por `PedidoCancelado`.
 
 ### 2.5 Segurança

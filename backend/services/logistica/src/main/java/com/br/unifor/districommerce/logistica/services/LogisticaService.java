@@ -35,7 +35,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * Ponte entre os serviços (Kafka) e os veículos (MQTT). Ver docs/decisoes.md, E.4.
+ * Ponte entre os serviços (Kafka) e os veículos (MQTT).
  *   Kafka PedidoEnviado  -> cria a entrega e publica o despacho no MQTT
  *   MQTT telemetria      -> grava a posição
  *   MQTT evento ENTREGUE -> conclui a entrega e publica EntregaConcluida no Kafka

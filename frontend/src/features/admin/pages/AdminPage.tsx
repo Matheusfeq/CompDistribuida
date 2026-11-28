@@ -23,6 +23,15 @@ import {
   statusPedidoInfo,
 } from '../../../shared/ui/primitives';
 import { AdminSubRoute, useAdmin } from '../hooks/useAdmin';
+import {
+  baixarCsv,
+  gerarCsvEstoque,
+  gerarCsvPedidos,
+  gerarCsvProdutos,
+} from '../model/exportacaoCsv';
+
+// Mesmo limite usado nos alertas de estoque do dashboard (useAdmin)
+const LIMITE_ESTOQUE_CRITICO = 5;
 
 export type { AdminSubRoute };
 
@@ -595,6 +604,31 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                     >
                       {importandoCsv ? 'Importando…' : 'Importar CSV'}
                     </Button>
+                    <Button
+                      variant="secondary"
+                      disabled={produtosFiltrados.length === 0}
+                      title="Exporta os itens listados abaixo, com o filtro atual"
+                      onClick={() =>
+                        baixarCsv(
+                          'produtos',
+                          gerarCsvProdutos(produtosFiltrados, estoqueMap, categoriasMap)
+                        )
+                      }
+                    >
+                      Exportar CSV
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      disabled={produtos.length === 0}
+                      onClick={() =>
+                        baixarCsv(
+                          'estoque',
+                          gerarCsvEstoque(produtos, estoqueMap, LIMITE_ESTOQUE_CRITICO)
+                        )
+                      }
+                    >
+                      Exportar estoque
+                    </Button>
                     <Button variant="accent" onClick={abrirNovoProduto}>
                       + Adicionar novo item
                     </Button>
@@ -962,9 +996,20 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                     código de rastreio e confirme entregas.
                   </p>
                 </div>
-                <Button variant="secondary" size="sm" onClick={() => void recarregarPedidos()}>
-                  Atualizar lista
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={pedidosFiltrados.length === 0}
+                    title="Exporta os pedidos listados, com o filtro atual"
+                    onClick={() => baixarCsv('pedidos', gerarCsvPedidos(pedidosFiltrados))}
+                  >
+                    Exportar CSV
+                  </Button>
+                  <Button variant="secondary" size="sm" onClick={() => void recarregarPedidos()}>
+                    Atualizar lista
+                  </Button>
+                </div>
               </div>
 
               {/* Frota IoT: status vem do MQTT (ONLINE ao conectar, OFFLINE pelo Last Will) */}

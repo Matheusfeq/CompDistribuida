@@ -35,10 +35,14 @@ gateway:
   logistica-url: ${LOGISTICA_URL:http://localhost:8086}
 
 management:
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true   # histograma para p95/p99 no Prometheus
   endpoints:
     web:
       exposure:
-        include: health
+        include: health,prometheus
   endpoint:
     health:
       probes:

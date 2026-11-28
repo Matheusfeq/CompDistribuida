@@ -1,6 +1,6 @@
 # shared: contrato entre backend e frontend
 
-`openapi.yaml` (OpenAPI 3.1) descreve a API que o frontend consome pelo API Gateway (`:8080`): rotas, parâmetros, corpos de requisição e resposta, e erros. É a fonte da verdade do formato dos dados entre as duas partes. Ver [ADR 0003](../docs/adr/0003-contrato-openapi-compartilhado.md).
+`openapi.yaml` (OpenAPI 3.1) descreve a API que o frontend consome pelo API Gateway (`:8080`): rotas, parâmetros, corpos de requisição e resposta, e erros. É a fonte da verdade do formato dos dados entre as duas partes.
 
 ## Quem usa e como
 

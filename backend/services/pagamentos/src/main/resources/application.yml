@@ -41,7 +41,7 @@ pagamentos:
   gateway-url: ${GATEWAY_PAGAMENTO_URL:http://localhost:8087}
   max-tentativas: 5   # falhas técnicas seguidas até desistir (GATEWAY_INDISPONIVEL)
 
-# Pagamentos -> Gateway externo (GatewayPagamentoClient). Ver docs/decisoes.md, E.3.
+# Pagamentos -> Gateway externo (GatewayPagamentoClient).
 resilience4j:
   circuitbreaker:
     instances:
@@ -58,10 +58,14 @@ resilience4j:
           - org.springframework.web.client.HttpClientErrorException
 
 management:
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true   # histograma para p95/p99 no Prometheus
   endpoints:
     web:
       exposure:
-        include: health,circuitbreakers,circuitbreakerevents
+        include: health,circuitbreakers,circuitbreakerevents,prometheus
   health:
     circuitbreakers:
       enabled: true
