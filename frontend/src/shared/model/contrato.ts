@@ -299,8 +299,25 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Todos os pedidos, mais recentes primeiro (ADMIN) */
-        get: operations["listarTodosPedidos"];
+        /** Pedidos paginados, mais recentes primeiro, com filtro por status e busca (ADMIN) */
+        get: operations["listarPedidosAdmin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/pedidos/resumo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Totais de todos os pedidos, calculados no banco (ADMIN) */
+        get: operations["resumoPedidosAdmin"];
         put?: never;
         post?: never;
         delete?: never;
@@ -343,14 +360,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/pagamentos/pedido/{pedidoId}": {
+    "/pagamentos/admin/pedido/{pedidoId}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Transação de pagamento de um pedido */
+        /** Transação de pagamento de um pedido (ADMIN) */
         get: operations["buscarTransacaoDoPedido"];
         put?: never;
         post?: never;
@@ -367,7 +384,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Lista todas as transações de pagamento, mais recentes primeiro (ADMIN) */
+        /** Transações de pagamento paginadas, mais recentes primeiro, com filtro por status (ADMIN) */
         get: operations["listarTransacoesAdmin"];
         put?: never;
         post?: never;
@@ -564,6 +581,35 @@ export interface components {
                 totalElements: number;
                 totalPages: number;
             };
+        };
+        InfoPagina: {
+            size: number;
+            number: number;
+            totalElements: number;
+            totalPages: number;
+        };
+        PaginaDePedidos: {
+            content: components["schemas"]["Pedido"][];
+            page: components["schemas"]["InfoPagina"];
+        };
+        PaginaDeTransacoes: {
+            content: components["schemas"]["Transacao"][];
+            page: components["schemas"]["InfoPagina"];
+        };
+        /** @description Aprovados = PAGO, ENVIADO ou ENTREGUE */
+        ResumoPedidos: {
+            totalPedidos: number;
+            /** @description Quantidade de pedidos em cada status (todos os status aparecem, com 0 quando não há) */
+            porStatus: {
+                PENDENTE: number;
+                PAGO: number;
+                ENVIADO: number;
+                ENTREGUE: number;
+                CANCELADO: number;
+            };
+            qtdAprovados: number;
+            receitaAprovada: number;
+            ticketMedio: number;
         };
         ResultadoImportacao: {
             /** @description Linhas de dados no arquivo (sem o cabeçalho) */
@@ -792,6 +838,10 @@ export interface components {
     };
     parameters: {
         Id: string;
+        /** @description Página, começando em 0 */
+        Pagina: number;
+        /** @description Quantidade por página */
+        TamanhoPagina: number;
     };
     requestBodies: never;
     headers: never;
@@ -1466,7 +1516,37 @@ export interface operations {
             404: components["responses"]["NaoEncontrado"];
         };
     };
-    listarTodosPedidos: {
+    listarPedidosAdmin: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["StatusPedido"];
+                /** @description Início do ID do pedido, trecho da cidade de entrega ou do nome de um produto (sem diferenciar maiúsculas) */
+                busca?: string;
+                /** @description Página, começando em 0 */
+                page?: components["parameters"]["Pagina"];
+                /** @description Quantidade por página */
+                size?: components["parameters"]["TamanhoPagina"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Página de pedidos */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaDePedidos"];
+                };
+            };
+            401: components["responses"]["NaoAutenticado"];
+            403: components["responses"]["SemPermissao"];
+        };
+    };
+    resumoPedidosAdmin: {
         parameters: {
             query?: never;
             header?: never;
@@ -1475,13 +1555,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Pedidos */
+            /** @description Resumo dos pedidos */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Pedido"][];
+                    "application/json": components["schemas"]["ResumoPedidos"];
                 };
             };
             401: components["responses"]["NaoAutenticado"];
@@ -1566,25 +1646,32 @@ export interface operations {
                 };
             };
             401: components["responses"]["NaoAutenticado"];
+            403: components["responses"]["SemPermissao"];
             404: components["responses"]["NaoEncontrado"];
         };
     };
     listarTransacoesAdmin: {
         parameters: {
-            query?: never;
+            query?: {
+                status?: components["schemas"]["StatusTransacao"];
+                /** @description Página, começando em 0 */
+                page?: components["parameters"]["Pagina"];
+                /** @description Quantidade por página */
+                size?: components["parameters"]["TamanhoPagina"];
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Transações de pagamento */
+            /** @description Página de transações */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Transacao"][];
+                    "application/json": components["schemas"]["PaginaDeTransacoes"];
                 };
             };
             401: components["responses"]["NaoAutenticado"];

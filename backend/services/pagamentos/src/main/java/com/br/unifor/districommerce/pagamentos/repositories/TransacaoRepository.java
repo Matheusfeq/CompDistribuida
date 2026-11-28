@@ -4,6 +4,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 import com.br.unifor.districommerce.pagamentos.model.Transacao;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -12,6 +14,9 @@ import org.springframework.data.repository.query.Param;
 public interface TransacaoRepository extends JpaRepository<Transacao, UUID> {
 
     Optional<Transacao> findByPedidoId(UUID pedidoId);
+
+    /** Listagem do admin filtrada por status (índice idx_transacoes_status_criado, V4). */
+    Page<Transacao> findByStatus(String status, Pageable pageable);
 
     /**
      * Pega a próxima transação PENDENTE cuja tentativa já venceu e trava a linha até o fim da transação.

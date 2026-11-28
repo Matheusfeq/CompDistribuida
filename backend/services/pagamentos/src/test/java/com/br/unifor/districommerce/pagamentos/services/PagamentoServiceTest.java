@@ -5,12 +5,14 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -29,6 +31,10 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.support.TransactionCallback;
@@ -61,6 +67,46 @@ class PagamentoServiceTest {
         service = new PagamentoService(transacaoRepository, cancelamentoRepository, eventoProcessadoRepository,
                 gatewayClient, transactionTemplate, kafkaTemplate, objectMapper);
         ReflectionTestUtils.setField(service, "maxTentativas", 5);
+        ReflectionTestUtils.setField(service, "lotePorRodada", 50);
+    }
+
+    // ---------- Listagem do admin ----------
+
+    @Test
+    void listagemSemStatusTrazTodasAsTransacoes() {
+        Pageable pagina = PageRequest.of(0, 20);
+        when(transacaoRepository.findAll(pagina)).thenReturn(new PageImpl<>(List.of(transacaoPendente(0))));
+
+        assertThat(service.listar("  ", pagina).getContent()).hasSize(1);
+        verify(transacaoRepository, never()).findByStatus(any(), any());
+    }
+
+    @Test
+    void listagemComStatusFiltraNoBanco() {
+        Pageable pagina = PageRequest.of(0, 20);
+        when(transacaoRepository.findByStatus("APROVADO", pagina)).thenReturn(Page.empty(pagina));
+
+        service.listar("aprovado", pagina);
+
+        verify(transacaoRepository).findByStatus("APROVADO", pagina);
+    }
+
+    // ---------- Vazão do worker ----------
+
+    @Test
+    void workerCobraNoMaximoOLoteConfiguradoPorRodada() {
+        ReflectionTestUtils.setField(service, "lotePorRodada", 3);
+        when(transactionTemplate.execute(any())).thenAnswer(inv -> {
+            TransactionCallback<?> callback = inv.getArgument(0);
+            return callback.doInTransaction(null);
+        });
+        // 5 transações vencidas na fila; só 3 podem ser cobradas nesta rodada
+        when(transacaoRepository.travarProximaPendente()).thenAnswer(inv -> Optional.of(transacaoPendente(0)));
+        when(gatewayClient.cobrar(any(), any())).thenReturn(new RespostaGateway("gw", "APROVADO"));
+
+        service.processarPendentes();
+
+        verify(gatewayClient, times(3)).cobrar(any(), any());
     }
 
     // ---------- Criação da cobrança ----------
