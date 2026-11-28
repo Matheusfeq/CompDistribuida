@@ -36,7 +36,7 @@ import org.springframework.web.client.RestClientException;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * Pagamento assíncrono (docs/decisoes.md, E.3):
+ * Pagamento assíncrono:
  * 1. EstoqueReservado só cria a transação PENDENTE.
  * 2. O worker (processarPendentes) chama o gateway externo, protegido por Circuit Breaker.
  * 3. Falha técnica reagenda com backoff; resposta do gateway publica PagamentoAprovado/PagamentoFalhou.
