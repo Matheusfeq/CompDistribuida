@@ -7,9 +7,13 @@ import com.br.unifor.districommerce.pedidos.model.EnvioRequest;
 import com.br.unifor.districommerce.pedidos.model.FreteRegiao;
 import com.br.unifor.districommerce.pedidos.model.NovoPedidoRequest;
 import com.br.unifor.districommerce.pedidos.model.Pedido;
+import com.br.unifor.districommerce.pedidos.model.ResumoPedidos;
 import com.br.unifor.districommerce.pedidos.services.PedidoService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -53,8 +57,15 @@ public class PedidoController {
     }
 
     @GetMapping("/admin/pedidos")
-    public List<Pedido> listarTodosAdmin() {
-        return pedidoService.listarTodos();
+    public Page<Pedido> listarAdmin(@RequestParam(required = false) String status,
+                                    @RequestParam(required = false) String busca,
+                                    @PageableDefault(size = 20) Pageable pageable) {
+        return pedidoService.listarAdmin(status, busca, pageable);
+    }
+
+    @GetMapping("/admin/pedidos/resumo")
+    public ResumoPedidos resumoAdmin() {
+        return pedidoService.resumoAdmin();
     }
 
     @PostMapping("/admin/pedidos/{id}/envio")

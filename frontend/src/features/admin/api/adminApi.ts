@@ -8,7 +8,14 @@ import {
   ResultadoImportacao,
 } from '../../../shared/model/catalog';
 import { Veiculo } from '../../../shared/model/logistics';
-import { EstadoGatewayMock, ModoGateway, Pedido, Transacao } from '../../../shared/model/order';
+import { EstadoGatewayMock, ModoGateway, Pedido } from '../../../shared/model/order';
+import {
+  FiltroPedidosAdmin,
+  FiltroTransacoesAdmin,
+  PaginaDePedidos,
+  PaginaDeTransacoes,
+  ResumoPedidos,
+} from '../model/adminTypes';
 
 export type SalvarProdutoInput = ProdutoEntrada;
 
@@ -63,8 +70,17 @@ export const adminApi = {
       authenticated: true,
     }),
 
-  listarTodosPedidos: () =>
-    httpRequest<Pedido[]>('/admin/pedidos', {
+  listarPedidos: ({ page, size, status, busca }: FiltroPedidosAdmin) => {
+    const params = new URLSearchParams({ page: String(page), size: String(size) });
+    if (status) params.set('status', status);
+    if (busca?.trim()) params.set('busca', busca.trim());
+    return httpRequest<PaginaDePedidos>(`/admin/pedidos?${params.toString()}`, {
+      authenticated: true,
+    });
+  },
+
+  resumoPedidos: () =>
+    httpRequest<ResumoPedidos>('/admin/pedidos/resumo', {
       authenticated: true,
     }),
 
@@ -81,10 +97,13 @@ export const adminApi = {
       authenticated: true,
     }),
 
-  listarTransacoes: () =>
-    httpRequest<Transacao[]>('/pagamentos/admin/transacoes', {
+  listarTransacoes: ({ page, size, status }: FiltroTransacoesAdmin) => {
+    const params = new URLSearchParams({ page: String(page), size: String(size) });
+    if (status) params.set('status', status);
+    return httpRequest<PaginaDeTransacoes>(`/pagamentos/admin/transacoes?${params.toString()}`, {
       authenticated: true,
-    }),
+    });
+  },
 
   consultarGatewayMock: () =>
     httpRequest<EstadoGatewayMock>('/pagamentos/admin/mock', {

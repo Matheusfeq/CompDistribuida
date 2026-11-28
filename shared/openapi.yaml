@@ -515,16 +515,38 @@ paths:
   /admin/pedidos:
     get:
       tags: [pedidos]
-      operationId: listarTodosPedidos
-      summary: Todos os pedidos, mais recentes primeiro (ADMIN)
+      operationId: listarPedidosAdmin
+      summary: Pedidos paginados, mais recentes primeiro, com filtro por status e busca (ADMIN)
+      parameters:
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/StatusPedido' }
+        - name: busca
+          in: query
+          description: Início do ID do pedido, trecho da cidade de entrega ou do nome de um produto (sem diferenciar maiúsculas)
+          schema: { type: string }
+        - $ref: '#/components/parameters/Pagina'
+        - $ref: '#/components/parameters/TamanhoPagina'
       responses:
         '200':
-          description: Pedidos
+          description: Página de pedidos
           content:
             application/json:
-              schema:
-                type: array
-                items: { $ref: '#/components/schemas/Pedido' }
+              schema: { $ref: '#/components/schemas/PaginaDePedidos' }
+        '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
+
+  /admin/pedidos/resumo:
+    get:
+      tags: [pedidos]
+      operationId: resumoPedidosAdmin
+      summary: Totais de todos os pedidos, calculados no banco (ADMIN)
+      responses:
+        '200':
+          description: Resumo dos pedidos
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ResumoPedidos' }
         '401': { $ref: '#/components/responses/NaoAutenticado' }
         '403': { $ref: '#/components/responses/SemPermissao' }
 
@@ -570,11 +592,11 @@ paths:
         '404': { $ref: '#/components/responses/NaoEncontrado' }
         '409': { $ref: '#/components/responses/Conflito' }
 
-  /pagamentos/pedido/{pedidoId}:
+  /pagamentos/admin/pedido/{pedidoId}:
     get:
       tags: [pagamentos]
       operationId: buscarTransacaoDoPedido
-      summary: Transação de pagamento de um pedido
+      summary: Transação de pagamento de um pedido (ADMIN)
       parameters:
         - name: pedidoId
           in: path
@@ -587,21 +609,26 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Transacao' }
         '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403': { $ref: '#/components/responses/SemPermissao' }
         '404': { $ref: '#/components/responses/NaoEncontrado' }
 
   /pagamentos/admin/transacoes:
     get:
       tags: [pagamentos]
       operationId: listarTransacoesAdmin
-      summary: Lista todas as transações de pagamento, mais recentes primeiro (ADMIN)
+      summary: Transações de pagamento paginadas, mais recentes primeiro, com filtro por status (ADMIN)
+      parameters:
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/StatusTransacao' }
+        - $ref: '#/components/parameters/Pagina'
+        - $ref: '#/components/parameters/TamanhoPagina'
       responses:
         '200':
-          description: Transações de pagamento
+          description: Página de transações
           content:
             application/json:
-              schema:
-                type: array
-                items: { $ref: '#/components/schemas/Transacao' }
+              schema: { $ref: '#/components/schemas/PaginaDeTransacoes' }
         '401': { $ref: '#/components/responses/NaoAutenticado' }
         '403': { $ref: '#/components/responses/SemPermissao' }
 
@@ -692,6 +719,16 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
+    Pagina:
+      name: page
+      in: query
+      description: Página, começando em 0
+      schema: { type: integer, minimum: 0, default: 0 }
+    TamanhoPagina:
+      name: size
+      in: query
+      description: Quantidade por página
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
 
   responses:
     DadosInvalidos:
@@ -894,6 +931,53 @@ components:
             number: { type: integer }
             totalElements: { type: integer }
             totalPages: { type: integer }
+
+    InfoPagina:
+      type: object
+      required: [size, number, totalElements, totalPages]
+      properties:
+        size: { type: integer }
+        number: { type: integer }
+        totalElements: { type: integer }
+        totalPages: { type: integer }
+
+    PaginaDePedidos:
+      type: object
+      required: [content, page]
+      properties:
+        content:
+          type: array
+          items: { $ref: '#/components/schemas/Pedido' }
+        page: { $ref: '#/components/schemas/InfoPagina' }
+
+    PaginaDeTransacoes:
+      type: object
+      required: [content, page]
+      properties:
+        content:
+          type: array
+          items: { $ref: '#/components/schemas/Transacao' }
+        page: { $ref: '#/components/schemas/InfoPagina' }
+
+    ResumoPedidos:
+      type: object
+      description: Aprovados = PAGO, ENVIADO ou ENTREGUE
+      required: [totalPedidos, porStatus, qtdAprovados, receitaAprovada, ticketMedio]
+      properties:
+        totalPedidos: { type: integer }
+        porStatus:
+          type: object
+          description: Quantidade de pedidos em cada status (todos os status aparecem, com 0 quando não há)
+          required: [PENDENTE, PAGO, ENVIADO, ENTREGUE, CANCELADO]
+          properties:
+            PENDENTE: { type: integer }
+            PAGO: { type: integer }
+            ENVIADO: { type: integer }
+            ENTREGUE: { type: integer }
+            CANCELADO: { type: integer }
+        qtdAprovados: { type: integer }
+        receitaAprovada: { type: number }
+        ticketMedio: { type: number }
 
     ResultadoImportacao:
       type: object
