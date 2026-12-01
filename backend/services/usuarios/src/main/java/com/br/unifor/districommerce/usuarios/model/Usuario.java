@@ -29,4 +29,6 @@ public class Usuario {
     // true por padrão: contas semeadas já nascem confirmadas; o cadastro público grava false
     @JsonIgnore
     private boolean emailConfirmado = true;
+    @JsonIgnore
+    private Instant anonimizadoEm;
 }

@@ -74,6 +74,7 @@ class PrivacidadeServiceTest {
         assertThat(usuario.getNome()).doesNotContain("Ana");
         assertThat(usuario.getEmail()).doesNotContain("ana").endsWith(".invalid");
         assertThat(passwordEncoder.matches("senha12345", usuario.getSenhaHash())).isFalse();
+        assertThat(usuario.getAnonimizadoEm()).isNotNull(); // marca que faz o serviço recusar o JWT antigo
         verify(usuarioRepository).save(usuario);
         verify(enderecoRepository).deleteAll(enderecos);
         verify(tokenRepository).apagarDoUsuario(usuario.getId());

@@ -83,7 +83,8 @@ public class UsuarioController {
         return ResponseEntity.noContent().build();
     }
 
+    // Passa por buscar: conta anonimizada responde 404 em todas as rotas, inclusive endereços
     private UUID idDo(Jwt jwt) {
-        return UUID.fromString(jwt.getSubject());
+        return usuarioService.buscar(UUID.fromString(jwt.getSubject())).getId();
     }
 }

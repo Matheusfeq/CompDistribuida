@@ -198,6 +198,7 @@ paths:
       summary: Anonimiza a conta do usuário logado (LGPD); exige a senha atual
       description: |
         Nome e e-mail são anonimizados, a senha é invalidada e os endereços são apagados no serviço de Usuários.
+        Depois disso, todas as rotas /usuarios/me/** respondem 404, mesmo com o JWT ainda válido.
         Pedidos já feitos ficam no serviço de Pedidos sem alteração.
       requestBody:
         required: true
@@ -238,6 +239,7 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/Endereco' }
         '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
     post:
       tags: [usuarios]
       operationId: adicionarEndereco
@@ -255,6 +257,7 @@ paths:
               schema: { $ref: '#/components/schemas/Endereco' }
         '400': { $ref: '#/components/responses/DadosInvalidos' }
         '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
 
   /usuarios/me/enderecos/{id}:
     parameters:

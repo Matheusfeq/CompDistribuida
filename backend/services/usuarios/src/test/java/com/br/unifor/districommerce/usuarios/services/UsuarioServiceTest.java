@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -157,6 +158,31 @@ class UsuarioServiceTest {
         Usuario atualizado = service.atualizar(usuario.getId(), new AtualizarPerfilRequest("Ana", "ana@exemplo.com", "novaSenha99"));
 
         assertThat(passwordEncoder.matches("novaSenha99", atualizado.getSenhaHash())).isTrue();
+    }
+
+    @Test
+    void contaAnonimizadaNaoEEncontradaNemComJwtValido() {
+        Usuario usuario = usuario("ana@exemplo.com", "senha12345");
+        usuario.setAnonimizadoEm(Instant.now());
+        when(repository.findById(usuario.getId())).thenReturn(Optional.of(usuario));
+
+        assertThatThrownBy(() -> service.buscar(usuario.getId()))
+                .satisfies(e -> assertStatus(e, HttpStatus.NOT_FOUND));
+        // atualizar passa por buscar: a exclusão não pode ser revertida pelo PUT /usuarios/me
+        assertThatThrownBy(() -> service.atualizar(usuario.getId(), new AtualizarPerfilRequest("Ana", "ana@exemplo.com", null)))
+                .satisfies(e -> assertStatus(e, HttpStatus.NOT_FOUND));
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void loginDeContaAnonimizadaRetorna401MesmoComSenhaCerta() {
+        Usuario usuario = usuario("ana@exemplo.com", "senha12345");
+        usuario.setAnonimizadoEm(Instant.now());
+        when(repository.findByEmail("ana@exemplo.com")).thenReturn(Optional.of(usuario));
+
+        assertThatThrownBy(() -> service.login(new LoginRequest("ana@exemplo.com", "senha12345")))
+                .satisfies(e -> assertStatus(e, HttpStatus.UNAUTHORIZED));
+        verifyNoInteractions(tokenService);
     }
 
     @Test

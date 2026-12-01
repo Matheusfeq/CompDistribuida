@@ -138,6 +138,7 @@ export interface paths {
         /**
          * Anonimiza a conta do usuário logado (LGPD); exige a senha atual
          * @description Nome e e-mail são anonimizados, a senha é invalidada e os endereços são apagados no serviço de Usuários.
+         *     Depois disso, todas as rotas /usuarios/me/** respondem 404, mesmo com o JWT ainda válido.
          *     Pedidos já feitos ficam no serviço de Pedidos sem alteração.
          */
         delete: operations["excluirConta"];
@@ -1269,6 +1270,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["NaoAutenticado"];
+            404: components["responses"]["NaoEncontrado"];
         };
     };
     adicionarEndereco: {
@@ -1295,6 +1297,7 @@ export interface operations {
             };
             400: components["responses"]["DadosInvalidos"];
             401: components["responses"]["NaoAutenticado"];
+            404: components["responses"]["NaoEncontrado"];
         };
     };
     atualizarEndereco: {

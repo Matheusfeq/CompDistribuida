@@ -40,6 +40,7 @@ public class UsuarioService {
 
     public TokenResponse login(LoginRequest req) {
         Usuario usuario = repository.findByEmail(req.email().trim().toLowerCase())
+                .filter(u -> u.getAnonimizadoEm() == null)
                 .filter(u -> passwordEncoder.matches(req.senha(), u.getSenhaHash()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "E-mail ou senha inválidos"));
         // checado só depois da senha: não revela a terceiros quais contas estão pendentes
@@ -51,6 +52,7 @@ public class UsuarioService {
 
     public Usuario buscar(UUID id) {
         return repository.findById(id)
+                .filter(u -> u.getAnonimizadoEm() == null) // conta excluída não volta, nem com JWT ainda válido
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuário não encontrado"));
     }
 
