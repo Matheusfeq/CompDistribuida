@@ -14,6 +14,7 @@ import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.br.unifor.districommerce.usuarios.model.AtualizarPerfilRequest;
 import com.br.unifor.districommerce.usuarios.model.CadastroRequest;
 import com.br.unifor.districommerce.usuarios.model.RedefinirSenhaRequest;
 import com.br.unifor.districommerce.usuarios.model.TokenEmail;
@@ -118,6 +119,38 @@ class VerificacaoEmailServiceTest {
         service.reenviarConfirmacao(" Ana@Exemplo.com ");
 
         verifyNoInteractions(emailService);
+    }
+
+    // ---------- Troca de e-mail no perfil ----------
+
+    @Test
+    void trocaDeEmailInvalidaLinksDoEmailAntigoEEnviaConfirmacaoParaONovo() {
+        Usuario usuario = usuario();
+        AtualizarPerfilRequest req = new AtualizarPerfilRequest("Ana", "nova@exemplo.com", null, "senha12345");
+        when(usuarioService.buscar(usuario.getId())).thenReturn(usuario);
+        when(usuarioService.atualizar(usuario.getId(), req)).thenAnswer(inv -> {
+            usuario.setEmail("nova@exemplo.com");
+            usuario.setEmailConfirmado(false);
+            return usuario;
+        });
+
+        service.atualizarPerfil(usuario.getId(), req);
+
+        verify(tokenRepository).invalidarPendentes(eq(usuario.getId()), eq(TokenEmail.RECUPERACAO), any());
+        verify(tokenRepository).invalidarPendentes(eq(usuario.getId()), eq(TokenEmail.CONFIRMACAO), any());
+        verify(emailService).enviarConfirmacao(eq("nova@exemplo.com"), eq("Ana"), anyString());
+    }
+
+    @Test
+    void atualizacaoSemTrocaDeEmailNaoEnviaNada() {
+        Usuario usuario = usuario();
+        AtualizarPerfilRequest req = new AtualizarPerfilRequest("Ana Maria", "ana@exemplo.com", null, null);
+        when(usuarioService.buscar(usuario.getId())).thenReturn(usuario);
+        when(usuarioService.atualizar(usuario.getId(), req)).thenReturn(usuario);
+
+        service.atualizarPerfil(usuario.getId(), req);
+
+        verifyNoInteractions(emailService, tokenRepository);
     }
 
     // ---------- Recuperação de senha ----------

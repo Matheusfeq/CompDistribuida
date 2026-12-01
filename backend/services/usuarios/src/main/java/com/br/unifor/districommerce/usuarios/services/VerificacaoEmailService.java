@@ -10,6 +10,7 @@ import java.util.Base64;
 import java.util.HexFormat;
 import java.util.UUID;
 
+import com.br.unifor.districommerce.usuarios.model.AtualizarPerfilRequest;
 import com.br.unifor.districommerce.usuarios.model.CadastroRequest;
 import com.br.unifor.districommerce.usuarios.model.RedefinirSenhaRequest;
 import com.br.unifor.districommerce.usuarios.model.TokenEmail;
@@ -61,6 +62,18 @@ public class VerificacaoEmailService {
         Usuario usuario = usuarioService.buscar(t.getUsuarioId());
         usuario.setEmailConfirmado(true);
         usuarioRepository.save(usuario);
+    }
+
+    /** Troca de e-mail: invalida os links do e-mail antigo e manda a confirmação para o novo. */
+    @Transactional
+    public Usuario atualizarPerfil(UUID id, AtualizarPerfilRequest req) {
+        String emailAnterior = usuarioService.buscar(id).getEmail();
+        Usuario usuario = usuarioService.atualizar(id, req);
+        if (!usuario.getEmail().equals(emailAnterior)) {
+            tokenRepository.invalidarPendentes(id, TokenEmail.RECUPERACAO, Instant.now());
+            enviarConfirmacao(usuario); // também invalida as confirmações pendentes
+        }
+        return usuario;
     }
 
     /** Não revela se o e-mail existe: quem chama sempre responde 202. */

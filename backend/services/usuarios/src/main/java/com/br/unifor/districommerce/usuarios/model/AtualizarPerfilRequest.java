@@ -7,5 +7,6 @@ import jakarta.validation.constraints.Size;
 public record AtualizarPerfilRequest(
         @NotBlank String nome,
         @NotBlank @Email String email,
-        @Size(min = 8, max = 72, message = "novaSenha deve ter entre 8 e 72 caracteres") String novaSenha) {
+        @Size(min = 8, max = 72, message = "novaSenha deve ter entre 8 e 72 caracteres") String novaSenha,
+        String senhaAtual) { // obrigatória só para trocar e-mail ou senha
 }

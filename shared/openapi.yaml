@@ -177,6 +177,10 @@ paths:
       tags: [usuarios]
       operationId: atualizarPerfil
       summary: Atualiza nome, e-mail e opcionalmente a senha do usuário logado
+      description: |
+        Trocar o e-mail ou a senha exige `senhaAtual` (400 se ausente ou incorreta).
+        O e-mail novo fica pendente: o login só volta depois de confirmar o link enviado a ele,
+        e os links ainda não usados do e-mail anterior deixam de valer.
       requestBody:
         required: true
         content:
@@ -918,6 +922,9 @@ components:
         nome: { type: string, minLength: 1 }
         email: { type: string, format: email }
         novaSenha: { type: [string, 'null'], minLength: 8, maxLength: 72 }
+        senhaAtual:
+          type: [string, 'null']
+          description: Obrigatória para trocar e-mail ou senha
 
     LoginEntrada:
       type: object

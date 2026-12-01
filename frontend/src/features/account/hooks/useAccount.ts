@@ -49,6 +49,7 @@ export function useAccount({ modoInicial, onAutenticado }: UseAccountOptions) {
   const [nomePerfil, setNomePerfil] = useState('');
   const [emailPerfil, setEmailPerfil] = useState('');
   const [novaSenhaPerfil, setNovaSenhaPerfil] = useState('');
+  const [senhaAtualPerfil, setSenhaAtualPerfil] = useState('');
   const [salvandoPerfil, setSalvandoPerfil] = useState(false);
 
   // Estado de criação/edição de endereço + busca de CEP
@@ -67,6 +68,7 @@ export function useAccount({ modoInicial, onAutenticado }: UseAccountOptions) {
       setNomePerfil(usuario.nome);
       setEmailPerfil(usuario.email);
       setNovaSenhaPerfil('');
+      setSenhaAtualPerfil('');
     }
   }, [usuario]);
 
@@ -142,10 +144,18 @@ export function useAccount({ modoInicial, onAutenticado }: UseAccountOptions) {
         nome: nomePerfil.trim(),
         email: emailPerfil.trim(),
         novaSenha: novaSenhaPerfil.trim() ? novaSenhaPerfil.trim() : null,
+        senhaAtual: senhaAtualPerfil || null,
       });
+      const trocouEmail = atualizado.email !== usuario?.email;
       atualizarUsuario(atualizado);
       setNovaSenhaPerfil('');
-      mostrarAviso('ok', 'Dados da sua conta atualizados com sucesso.');
+      setSenhaAtualPerfil('');
+      mostrarAviso(
+        'ok',
+        trocouEmail
+          ? `Dados atualizados. Confirme o novo e-mail pelo link enviado para ${atualizado.email} antes do próximo login.`
+          : 'Dados da sua conta atualizados com sucesso.'
+      );
     } catch (err: unknown) {
       mostrarAviso('erro', err instanceof Error ? err.message : 'Erro ao atualizar perfil');
     } finally {
@@ -293,6 +303,8 @@ export function useAccount({ modoInicial, onAutenticado }: UseAccountOptions) {
     setEmailPerfil,
     novaSenhaPerfil,
     setNovaSenhaPerfil,
+    senhaAtualPerfil,
+    setSenhaAtualPerfil,
     salvandoPerfil,
     salvarPerfil,
     listaEnderecos: enderecos ?? [],

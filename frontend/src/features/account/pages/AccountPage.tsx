@@ -53,6 +53,8 @@ export const AccountPage: React.FC<AccountPageProps> = ({
     setEmailPerfil,
     novaSenhaPerfil,
     setNovaSenhaPerfil,
+    senhaAtualPerfil,
+    setSenhaAtualPerfil,
     salvandoPerfil,
     salvarPerfil,
     listaEnderecos,
@@ -293,6 +295,14 @@ export const AccountPage: React.FC<AccountPageProps> = ({
                 placeholder="Deixe em branco para manter a atual"
                 value={novaSenhaPerfil}
                 onChange={(e) => setNovaSenhaPerfil(e.target.value)}
+              />
+              <Input
+                label="Senha atual"
+                type="password"
+                placeholder="Obrigatória para alterar e-mail ou senha"
+                required={emailPerfil.trim().toLowerCase() !== usuario.email || novaSenhaPerfil.trim() !== ''}
+                value={senhaAtualPerfil}
+                onChange={(e) => setSenhaAtualPerfil(e.target.value)}
               />
               <Button
                 type="submit"

@@ -59,12 +59,22 @@ public class UsuarioService {
     public Usuario atualizar(UUID id, AtualizarPerfilRequest req) {
         Usuario usuario = buscar(id);
         String novoEmail = req.email().trim().toLowerCase();
-        if (!novoEmail.equalsIgnoreCase(usuario.getEmail()) && repository.existsByEmail(novoEmail)) {
+        boolean trocaEmail = !novoEmail.equalsIgnoreCase(usuario.getEmail());
+        boolean trocaSenha = req.novaSenha() != null && !req.novaSenha().isBlank();
+        // JWT roubado não basta para trocar e-mail ou senha (e redirecionar a recuperação de senha)
+        if ((trocaEmail || trocaSenha)
+                && (req.senhaAtual() == null || !passwordEncoder.matches(req.senhaAtual(), usuario.getSenhaHash()))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe a senha atual correta para alterar e-mail ou senha");
+        }
+        if (trocaEmail && repository.existsByEmail(novoEmail)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "E-mail já cadastrado por outro usuário");
         }
         usuario.setNome(req.nome().trim());
         usuario.setEmail(novoEmail);
-        if (req.novaSenha() != null && !req.novaSenha().isBlank()) {
+        if (trocaEmail) {
+            usuario.setEmailConfirmado(false); // o e-mail novo só vale depois de confirmado
+        }
+        if (trocaSenha) {
             usuario.setSenhaHash(passwordEncoder.encode(req.novaSenha()));
         }
         return repository.save(usuario);
