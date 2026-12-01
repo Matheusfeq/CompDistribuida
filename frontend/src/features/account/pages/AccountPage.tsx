@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Badge, Button, Card, Input, Select } from '../../../shared/ui/primitives';
 import { ConfirmarEmail } from '../components/ConfirmarEmail';
 import { EsqueciSenha } from '../components/EsqueciSenha';
@@ -73,6 +73,11 @@ export const AccountPage: React.FC<AccountPageProps> = ({
 
   const [telaExtra, setTelaExtra] = useState<TelaExtra>(telaDoLink);
   const [token] = useState(() => new URLSearchParams(window.location.search).get('token') ?? '');
+
+  // O token já está no estado: sai da barra de endereço e do histórico assim que a tela abre
+  useEffect(() => {
+    if (telaDoLink()) window.history.replaceState(null, '', '/conta');
+  }, []);
 
   const irParaLogin = () => {
     // tira o token da barra de endereço e do histórico

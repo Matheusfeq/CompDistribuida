@@ -89,7 +89,7 @@ public class VerificacaoEmailService {
     public void solicitarRecuperacao(String email) {
         usuarioRepository.findByEmail(email.trim().toLowerCase()).ifPresent(u -> {
             String token = novoToken(u.getId(), TokenEmail.RECUPERACAO, Duration.ofMinutes(recuperacaoMinutos));
-            emailService.enviarRecuperacao(u.getEmail(), u.getNome(), token);
+            emailService.enviarRecuperacao(u.getEmail(), token);
         });
     }
 
@@ -98,13 +98,14 @@ public class VerificacaoEmailService {
         TokenEmail t = consumir(req.token(), TokenEmail.RECUPERACAO, "Link de redefinição inválido ou expirado");
         Usuario usuario = usuarioService.buscar(t.getUsuarioId());
         usuario.setSenhaHash(passwordEncoder.encode(req.novaSenha()));
+        usuario.setEmailConfirmado(true); // quem abriu o link provou ser dono do e-mail
         usuarioRepository.save(usuario);
         tokenRepository.invalidarPendentes(usuario.getId(), TokenEmail.RECUPERACAO, Instant.now());
     }
 
     private void enviarConfirmacao(Usuario usuario) {
         String token = novoToken(usuario.getId(), TokenEmail.CONFIRMACAO, Duration.ofHours(confirmacaoHoras));
-        emailService.enviarConfirmacao(usuario.getEmail(), usuario.getNome(), token);
+        emailService.enviarConfirmacao(usuario.getEmail(), token);
     }
 
     private String novoToken(UUID usuarioId, String tipo, Duration validade) {

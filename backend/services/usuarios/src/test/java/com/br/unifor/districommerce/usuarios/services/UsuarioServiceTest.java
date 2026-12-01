@@ -114,6 +114,15 @@ class UsuarioServiceTest {
     }
 
     @Test
+    void cadastroDiretoNasceSemEmailConfirmado() {
+        when(repository.existsByEmail("ana@exemplo.com")).thenReturn(false);
+        when(repository.save(any(Usuario.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        // padrão seguro: quem chamar cadastrar sem passar pela confirmação não ganha conta confirmada
+        assertThat(service.cadastrar(new CadastroRequest("Ana", "ana@exemplo.com", "senha12345"), "CLIENTE").isEmailConfirmado()).isFalse();
+    }
+
+    @Test
     void cadastroDeFornecedorGravaPapelFornecedor() {
         when(repository.existsByEmail("forn@exemplo.com")).thenReturn(false);
         when(repository.save(any(Usuario.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -247,6 +256,7 @@ class UsuarioServiceTest {
         u.setEmail(email);
         u.setSenhaHash(passwordEncoder.encode(senha));
         u.setPapel("CLIENTE");
+        u.setEmailConfirmado(true);
         return u;
     }
 

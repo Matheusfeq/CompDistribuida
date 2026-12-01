@@ -1,6 +1,7 @@
 package com.br.unifor.districommerce.usuarios.config;
 
 import com.br.unifor.districommerce.usuarios.model.CadastroRequest;
+import com.br.unifor.districommerce.usuarios.model.Usuario;
 import com.br.unifor.districommerce.usuarios.repositories.UsuarioRepository;
 import com.br.unifor.districommerce.usuarios.services.UsuarioService;
 import lombok.RequiredArgsConstructor;
@@ -28,7 +29,9 @@ public class AdminInicial implements CommandLineRunner {
             return;
         }
         try {
-            usuarioService.cadastrar(new CadastroRequest("Administrador", email, senha), "ADMIN");
+            Usuario admin = usuarioService.cadastrar(new CadastroRequest("Administrador", email, senha), "ADMIN");
+            admin.setEmailConfirmado(true); // conta semeada não passa pela confirmação por e-mail
+            repository.save(admin);
         } catch (DataIntegrityViolationException e) {
             // outra réplica criou ao mesmo tempo
         }
