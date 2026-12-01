@@ -84,6 +84,9 @@ services:
       ADMIN_SENHA: admin12345
       CLIENTE_EMAIL: cliente@districommerce.com
       CLIENTE_SENHA: cliente12345
+      MAIL_HOST: mailpit
+      MAIL_PORT: "1025"
+      FRONTEND_URL: http://localhost:${FRONTEND_PORT:-3000}
     configs:
       - { source: jwt-privada, target: /keys/jwt-private.pem }
       - { source: jwt-publica, target: /keys/jwt-public.pem }
@@ -92,6 +95,15 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      mailpit:
+        condition: service_started
+
+  # SMTP falso para testes locais: captura os e-mails de confirmação e de senha em http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:v1.21.8
+    ports:
+      - "${MAILPIT_PORT:-8025}:8025"
+      - "${MAILPIT_SMTP_PORT:-1025}:1025"
 
   produtos:
     build: ./backend/services/produtos

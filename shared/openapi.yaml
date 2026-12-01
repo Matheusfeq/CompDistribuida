@@ -39,7 +39,7 @@ paths:
     post:
       tags: [usuarios]
       operationId: cadastrarCliente
-      summary: Cadastra um usuário com papel CLIENTE
+      summary: Cadastra um usuário com papel CLIENTE e envia o e-mail de confirmação
       security: []
       requestBody:
         required: true
@@ -48,7 +48,7 @@ paths:
             schema: { $ref: '#/components/schemas/CadastroEntrada' }
       responses:
         '201':
-          description: Usuário criado
+          description: Usuário criado, ainda sem e-mail confirmado
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Usuario' }
@@ -59,7 +59,7 @@ paths:
     post:
       tags: [usuarios]
       operationId: cadastrarFornecedor
-      summary: Cadastra um usuário com papel FORNECEDOR
+      summary: Cadastra um usuário com papel FORNECEDOR e envia o e-mail de confirmação
       security: []
       requestBody:
         required: true
@@ -68,12 +68,72 @@ paths:
             schema: { $ref: '#/components/schemas/CadastroEntrada' }
       responses:
         '201':
-          description: Usuário criado
+          description: Usuário criado, ainda sem e-mail confirmado
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Usuario' }
         '400': { $ref: '#/components/responses/DadosInvalidos' }
         '409': { $ref: '#/components/responses/Conflito' }
+
+  /auth/confirmar-email:
+    post:
+      tags: [usuarios]
+      operationId: confirmarEmail
+      summary: Confirma o e-mail com o token enviado no cadastro (uso único, expira)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TokenEntrada' }
+      responses:
+        '204': { description: E-mail confirmado }
+        '400': { $ref: '#/components/responses/DadosInvalidos' }
+
+  /auth/reenviar-confirmacao:
+    post:
+      tags: [usuarios]
+      operationId: reenviarConfirmacao
+      summary: Reenvia o e-mail de confirmação; responde 202 mesmo se o e-mail não existir
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmailEntrada' }
+      responses:
+        '202': { description: Pedido aceito }
+        '400': { $ref: '#/components/responses/DadosInvalidos' }
+
+  /auth/recuperar-senha:
+    post:
+      tags: [usuarios]
+      operationId: recuperarSenha
+      summary: Envia o link de redefinição de senha; responde 202 mesmo se o e-mail não existir
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmailEntrada' }
+      responses:
+        '202': { description: Pedido aceito }
+        '400': { $ref: '#/components/responses/DadosInvalidos' }
+
+  /auth/redefinir-senha:
+    post:
+      tags: [usuarios]
+      operationId: redefinirSenha
+      summary: Troca a senha com o token recebido por e-mail (uso único, expira)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RedefinirSenhaEntrada' }
+      responses:
+        '204': { description: Senha redefinida }
+        '400': { $ref: '#/components/responses/DadosInvalidos' }
 
   /auth/login:
     post:
@@ -94,6 +154,11 @@ paths:
               schema: { $ref: '#/components/schemas/TokenDeAcesso' }
         '400': { $ref: '#/components/responses/DadosInvalidos' }
         '401': { $ref: '#/components/responses/NaoAutenticado' }
+        '403':
+          description: Credenciais corretas, mas o e-mail ainda não foi confirmado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Erro' }
 
   /usuarios/me:
     get:
@@ -833,6 +898,25 @@ components:
       properties:
         token: { type: string }
         expiraEmMinutos: { type: integer }
+
+    EmailEntrada:
+      type: object
+      required: [email]
+      properties:
+        email: { type: string, format: email }
+
+    TokenEntrada:
+      type: object
+      required: [token]
+      properties:
+        token: { type: string, minLength: 1 }
+
+    RedefinirSenhaEntrada:
+      type: object
+      required: [token, novaSenha]
+      properties:
+        token: { type: string, minLength: 1 }
+        novaSenha: { type: string, minLength: 8, maxLength: 72 }
 
     EnderecoEntrada:
       type: object

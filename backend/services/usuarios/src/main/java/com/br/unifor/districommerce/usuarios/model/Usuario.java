@@ -26,4 +26,7 @@ public class Usuario {
     private String nome;
     private String papel; // CLIENTE, FORNECEDOR ou ADMIN
     private Instant criadoEm;
+    // true por padrão: contas semeadas já nascem confirmadas; o cadastro público grava false
+    @JsonIgnore
+    private boolean emailConfirmado = true;
 }

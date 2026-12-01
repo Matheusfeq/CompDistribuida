@@ -22,6 +22,10 @@ function interpretarPathname(pathname: string): { rota: AppRoute; secaoAdmin: Se
   if (limpo === '/carrinho') return { rota: 'carrinho', secaoAdmin: 'dashboard' };
   if (limpo === '/pedidos') return { rota: 'pedidos', secaoAdmin: 'dashboard' };
   if (limpo === '/conta') return { rota: 'conta', secaoAdmin: 'dashboard' };
+  // Links enviados por e-mail (confirmação de cadastro e redefinição de senha)
+  if (limpo === '/confirmar-email' || limpo === '/redefinir-senha') {
+    return { rota: 'conta', secaoAdmin: 'dashboard' };
+  }
   if (limpo === '/admin/itens') return { rota: 'admin', secaoAdmin: 'itens' };
   if (limpo === '/admin/pedidos') return { rota: 'admin', secaoAdmin: 'pedidos' };
   if (limpo === '/admin/pagamentos') return { rota: 'admin', secaoAdmin: 'pagamentos' };

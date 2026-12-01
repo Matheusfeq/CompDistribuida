@@ -13,7 +13,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Cadastra um usuário com papel CLIENTE */
+        /** Cadastra um usuário com papel CLIENTE e envia o e-mail de confirmação */
         post: operations["cadastrarCliente"];
         delete?: never;
         options?: never;
@@ -30,8 +30,76 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Cadastra um usuário com papel FORNECEDOR */
+        /** Cadastra um usuário com papel FORNECEDOR e envia o e-mail de confirmação */
         post: operations["cadastrarFornecedor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/confirmar-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirma o e-mail com o token enviado no cadastro (uso único, expira) */
+        post: operations["confirmarEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/reenviar-confirmacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reenvia o e-mail de confirmação; responde 202 mesmo se o e-mail não existir */
+        post: operations["reenviarConfirmacao"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/recuperar-senha": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Envia o link de redefinição de senha; responde 202 mesmo se o e-mail não existir */
+        post: operations["recuperarSenha"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/redefinir-senha": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Troca a senha com o token recebido por e-mail (uso único, expira) */
+        post: operations["redefinirSenha"];
         delete?: never;
         options?: never;
         head?: never;
@@ -508,6 +576,17 @@ export interface components {
             token: string;
             expiraEmMinutos: number;
         };
+        EmailEntrada: {
+            /** Format: email */
+            email: string;
+        };
+        TokenEntrada: {
+            token: string;
+        };
+        RedefinirSenhaEntrada: {
+            token: string;
+            novaSenha: string;
+        };
         EnderecoEntrada: {
             cep: string;
             logradouro: string;
@@ -879,7 +958,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Usuário criado */
+            /** @description Usuário criado, ainda sem e-mail confirmado */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -905,7 +984,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Usuário criado */
+            /** @description Usuário criado, ainda sem e-mail confirmado */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -916,6 +995,98 @@ export interface operations {
             };
             400: components["responses"]["DadosInvalidos"];
             409: components["responses"]["Conflito"];
+        };
+    };
+    confirmarEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TokenEntrada"];
+            };
+        };
+        responses: {
+            /** @description E-mail confirmado */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["DadosInvalidos"];
+        };
+    };
+    reenviarConfirmacao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailEntrada"];
+            };
+        };
+        responses: {
+            /** @description Pedido aceito */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["DadosInvalidos"];
+        };
+    };
+    recuperarSenha: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailEntrada"];
+            };
+        };
+        responses: {
+            /** @description Pedido aceito */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["DadosInvalidos"];
+        };
+    };
+    redefinirSenha: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RedefinirSenhaEntrada"];
+            };
+        };
+        responses: {
+            /** @description Senha redefinida */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["DadosInvalidos"];
         };
     };
     login: {
@@ -942,6 +1113,15 @@ export interface operations {
             };
             400: components["responses"]["DadosInvalidos"];
             401: components["responses"]["NaoAutenticado"];
+            /** @description Credenciais corretas, mas o e-mail ainda não foi confirmado */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erro"];
+                };
+            };
         };
     };
     buscarPerfil: {

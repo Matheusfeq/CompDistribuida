@@ -29,6 +29,18 @@ export const accountApi = {
       body: { nome, email, senha },
     }),
 
+  confirmarEmail: (token: string) =>
+    httpRequest<void>('/auth/confirmar-email', { method: 'POST', body: { token } }),
+
+  reenviarConfirmacao: (email: string) =>
+    httpRequest<void>('/auth/reenviar-confirmacao', { method: 'POST', body: { email } }),
+
+  recuperarSenha: (email: string) =>
+    httpRequest<void>('/auth/recuperar-senha', { method: 'POST', body: { email } }),
+
+  redefinirSenha: (token: string, novaSenha: string) =>
+    httpRequest<void>('/auth/redefinir-senha', { method: 'POST', body: { token, novaSenha } }),
+
   atualizarPerfil: (payload: AtualizarPerfilEntrada) =>
     httpRequest<Usuario>('/usuarios/me', {
       method: 'PUT',
