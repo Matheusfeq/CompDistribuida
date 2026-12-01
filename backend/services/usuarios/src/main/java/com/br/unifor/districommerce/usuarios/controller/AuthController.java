@@ -26,6 +26,11 @@ public class AuthController {
         return ResponseEntity.status(HttpStatus.CREATED).body(usuarioService.cadastrar(req, "CLIENTE"));
     }
 
+    @PostMapping("/cadastro/fornecedor")
+    public ResponseEntity<Usuario> cadastrarFornecedor(@Valid @RequestBody CadastroRequest req) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(usuarioService.cadastrar(req, "FORNECEDOR"));
+    }
+
     @PostMapping("/login")
     public TokenResponse login(@Valid @RequestBody LoginRequest req) {
         return usuarioService.login(req);

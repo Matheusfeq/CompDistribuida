@@ -1,5 +1,5 @@
 import React from 'react';
-import { Badge, Button, Card, Input } from '../../../shared/ui/primitives';
+import { Badge, Button, Card, Input, Select } from '../../../shared/ui/primitives';
 import { useAccount } from '../hooks/useAccount';
 
 type AccountPageProps = {
@@ -30,6 +30,8 @@ export const AccountPage: React.FC<AccountPageProps> = ({
     submetendoAuth,
     autenticarDireto,
     submeterAutenticacao,
+    cadastroFornecedor,
+    setCadastroFornecedor,
     nomePerfil,
     setNomePerfil,
     emailPerfil,
@@ -87,6 +89,16 @@ export const AccountPage: React.FC<AccountPageProps> = ({
                 value={nomeAuth}
                 onChange={(e) => setNomeAuth(e.target.value)}
               />
+            )}
+            {modoCadastro && (
+              <Select
+                label="Tipo de conta"
+                value={cadastroFornecedor ? 'FORNECEDOR' : 'CLIENTE'}
+                onChange={(e) => setCadastroFornecedor(e.target.value === 'FORNECEDOR')}
+              >
+                <option value="CLIENTE">Cliente</option>
+                <option value="FORNECEDOR">Fornecedor</option>
+              </Select>
             )}
             <Input
               label="E-mail"

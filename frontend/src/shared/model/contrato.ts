@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/cadastro/fornecedor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cadastra um usuário com papel FORNECEDOR */
+        post: operations["cadastrarFornecedor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/login": {
         parameters: {
             query?: never;
@@ -460,7 +477,7 @@ export interface components {
             path: string;
         };
         /** @enum {string} */
-        Papel: "CLIENTE" | "ADMIN";
+        Papel: "CLIENTE" | "FORNECEDOR" | "ADMIN";
         Usuario: {
             /** Format: uuid */
             id: string;
@@ -850,6 +867,32 @@ export interface components {
 export type $defs = Record<string, never>;
 export interface operations {
     cadastrarCliente: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CadastroEntrada"];
+            };
+        };
+        responses: {
+            /** @description Usuário criado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Usuario"];
+                };
+            };
+            400: components["responses"]["DadosInvalidos"];
+            409: components["responses"]["Conflito"];
+        };
+    };
+    cadastrarFornecedor: {
         parameters: {
             query?: never;
             header?: never;

@@ -80,7 +80,7 @@ docker compose --env-file .env.local up -d --build
 
 | Método | Rota | Acesso |
 |---|---|---|
-| POST | `/auth/cadastro`, `/auth/login` | público |
+| POST | `/auth/cadastro`, `/auth/cadastro/fornecedor`, `/auth/login` | público |
 | GET / POST / DELETE | `/usuarios/me`, `/usuarios/me/enderecos` | logado |
 | GET | `/produtos`, `/produtos/{id}`, `/categorias` | público |
 | POST / PUT / DELETE | `/produtos`, `/produtos/{id}`, `/categorias` | ADMIN |

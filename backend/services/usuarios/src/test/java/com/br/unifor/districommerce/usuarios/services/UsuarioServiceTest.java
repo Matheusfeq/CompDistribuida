@@ -101,6 +101,16 @@ class UsuarioServiceTest {
                 .hasMessageContaining("E-mail ou senha inválidos");
     }
 
+    @Test
+    void cadastroDeFornecedorGravaPapelFornecedor() {
+        when(repository.existsByEmail("forn@exemplo.com")).thenReturn(false);
+        when(repository.save(any(Usuario.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        Usuario usuario = service.cadastrar(new CadastroRequest("Forn", "forn@exemplo.com", "senha12345"), "FORNECEDOR");
+
+        assertThat(usuario.getPapel()).isEqualTo("FORNECEDOR");
+    }
+
     // ---------- Perfil ----------
 
     @Test

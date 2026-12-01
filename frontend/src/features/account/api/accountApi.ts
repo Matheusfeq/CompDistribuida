@@ -23,6 +23,12 @@ export const accountApi = {
       body: { nome, email, senha },
     }),
 
+  cadastrarFornecedor: (nome: string, email: string, senha: string) =>
+    httpRequest<Usuario>('/auth/cadastro/fornecedor', {
+      method: 'POST',
+      body: { nome, email, senha },
+    }),
+
   atualizarPerfil: (payload: AtualizarPerfilEntrada) =>
     httpRequest<Usuario>('/usuarios/me', {
       method: 'PUT',

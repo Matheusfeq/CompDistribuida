@@ -41,6 +41,7 @@ export function useAccount({ modoInicial, onAutenticado }: UseAccountOptions) {
   const [emailAuth, setEmailAuth] = useState('');
   const [senhaAuth, setSenhaAuth] = useState('');
   const [submetendoAuth, setSubmetendoAuth] = useState(false);
+  const [cadastroFornecedor, setCadastroFornecedor] = useState(false);
 
   // Estado de edição do perfil
   const [nomePerfil, setNomePerfil] = useState('');
@@ -95,7 +96,8 @@ export function useAccount({ modoInicial, onAutenticado }: UseAccountOptions) {
     setSubmetendoAuth(true);
     try {
       if (modoCadastro) {
-        await accountApi.cadastrar(nomeAuth, emailAuth, senhaAuth);
+        const cadastrar = cadastroFornecedor ? accountApi.cadastrarFornecedor : accountApi.cadastrar;
+        await cadastrar(nomeAuth, emailAuth, senhaAuth);
       }
       const res = await accountApi.login(emailAuth, senhaAuth);
       const perfil = await iniciarSessao(res.token);
@@ -260,6 +262,8 @@ export function useAccount({ modoInicial, onAutenticado }: UseAccountOptions) {
     submetendoAuth,
     autenticarDireto,
     submeterAutenticacao,
+    cadastroFornecedor,
+    setCadastroFornecedor,
     nomePerfil,
     setNomePerfil,
     emailPerfil,

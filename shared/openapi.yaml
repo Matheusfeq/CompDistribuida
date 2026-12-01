@@ -55,6 +55,26 @@ paths:
         '400': { $ref: '#/components/responses/DadosInvalidos' }
         '409': { $ref: '#/components/responses/Conflito' }
 
+  /auth/cadastro/fornecedor:
+    post:
+      tags: [usuarios]
+      operationId: cadastrarFornecedor
+      summary: Cadastra um usuário com papel FORNECEDOR
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CadastroEntrada' }
+      responses:
+        '201':
+          description: Usuário criado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Usuario' }
+        '400': { $ref: '#/components/responses/DadosInvalidos' }
+        '409': { $ref: '#/components/responses/Conflito' }
+
   /auth/login:
     post:
       tags: [usuarios]
@@ -711,7 +731,7 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: JWT RS256 emitido por /auth/login, com a claim `papel` (CLIENTE ou ADMIN)
+      description: JWT RS256 emitido por /auth/login, com a claim `papel` (CLIENTE, FORNECEDOR ou ADMIN)
 
   parameters:
     Id:
@@ -772,7 +792,7 @@ components:
     # ---------- Usuários ----------
     Papel:
       type: string
-      enum: [CLIENTE, ADMIN]
+      enum: [CLIENTE, FORNECEDOR, ADMIN]
 
     Usuario:
       type: object

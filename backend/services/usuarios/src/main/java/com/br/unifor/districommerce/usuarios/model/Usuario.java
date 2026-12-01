@@ -24,6 +24,6 @@ public class Usuario {
     @JsonIgnore
     private String senhaHash;
     private String nome;
-    private String papel; // CLIENTE ou ADMIN
+    private String papel; // CLIENTE, FORNECEDOR ou ADMIN
     private Instant criadoEm;
 }
