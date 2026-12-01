@@ -29,4 +29,8 @@ public interface TokenEmailRepository extends JpaRepository<TokenEmail, UUID> {
             WHERE t.usuarioId = :usuarioId AND t.tipo = :tipo AND t.usadoEm IS NULL
             """)
     int invalidarPendentes(@Param("usuarioId") UUID usuarioId, @Param("tipo") String tipo, @Param("agora") Instant agora);
+
+    @Modifying
+    @Query("DELETE FROM TokenEmail t WHERE t.usuarioId = :usuarioId")
+    int apagarDoUsuario(@Param("usuarioId") UUID usuarioId);
 }

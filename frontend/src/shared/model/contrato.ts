@@ -135,6 +135,28 @@ export interface paths {
         /** Atualiza nome, e-mail e opcionalmente a senha do usuário logado */
         put: operations["atualizarPerfil"];
         post?: never;
+        /**
+         * Anonimiza a conta do usuário logado (LGPD); exige a senha atual
+         * @description Nome e e-mail são anonimizados, a senha é invalidada e os endereços são apagados no serviço de Usuários.
+         *     Pedidos já feitos ficam no serviço de Pedidos sem alteração.
+         */
+        delete: operations["excluirConta"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/usuarios/me/dados": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dados pessoais guardados no serviço de Usuários (perfil e endereços) do usuário logado */
+        get: operations["exportarDados"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -586,6 +608,13 @@ export interface components {
         RedefinirSenhaEntrada: {
             token: string;
             novaSenha: string;
+        };
+        ExclusaoContaEntrada: {
+            senha: string;
+        };
+        DadosPessoais: {
+            usuario: components["schemas"]["Usuario"];
+            enderecos: components["schemas"]["Endereco"][];
         };
         EnderecoEntrada: {
             cep: string;
@@ -1172,6 +1201,53 @@ export interface operations {
             401: components["responses"]["NaoAutenticado"];
             404: components["responses"]["NaoEncontrado"];
             409: components["responses"]["Conflito"];
+        };
+    };
+    excluirConta: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExclusaoContaEntrada"];
+            };
+        };
+        responses: {
+            /** @description Conta anonimizada */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["DadosInvalidos"];
+            401: components["responses"]["NaoAutenticado"];
+            404: components["responses"]["NaoEncontrado"];
+        };
+    };
+    exportarDados: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Dados pessoais */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DadosPessoais"];
+                };
+            };
+            401: components["responses"]["NaoAutenticado"];
+            404: components["responses"]["NaoEncontrado"];
         };
     };
     listarEnderecos: {

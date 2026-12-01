@@ -2,6 +2,7 @@ import { consultarCepBrasil, httpRequest } from '../../../shared/api/httpClient'
 import {
   AtualizarPerfilEntrada,
   DadosCepBrasil,
+  DadosPessoais,
   Endereco,
   EnderecoEntrada,
   TokenDeAcesso,
@@ -40,6 +41,12 @@ export const accountApi = {
 
   redefinirSenha: (token: string, novaSenha: string) =>
     httpRequest<void>('/auth/redefinir-senha', { method: 'POST', body: { token, novaSenha } }),
+
+  exportarDados: () =>
+    httpRequest<DadosPessoais>('/usuarios/me/dados', { authenticated: true }),
+
+  excluirConta: (senha: string) =>
+    httpRequest<void>('/usuarios/me', { method: 'DELETE', body: { senha }, authenticated: true }),
 
   atualizarPerfil: (payload: AtualizarPerfilEntrada) =>
     httpRequest<Usuario>('/usuarios/me', {

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Badge, Button, Card, Input, Select } from '../../../shared/ui/primitives';
 import { ConfirmarEmail } from '../components/ConfirmarEmail';
 import { EsqueciSenha } from '../components/EsqueciSenha';
+import { PrivacidadeCard } from '../components/PrivacidadeCard';
 import { RedefinirSenha } from '../components/RedefinirSenha';
 import { useAccount } from '../hooks/useAccount';
 
@@ -303,6 +304,13 @@ export const AccountPage: React.FC<AccountPageProps> = ({
               </Button>
             </form>
           </Card>
+
+          <PrivacidadeCard
+            onContaExcluida={() => {
+              encerrarSessao();
+              onSessaoEncerrada();
+            }}
+          />
 
           <Card className="space-y-3.5">
             <div className="flex items-center justify-between">
