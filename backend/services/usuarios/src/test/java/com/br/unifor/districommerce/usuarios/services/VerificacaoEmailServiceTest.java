@@ -14,6 +14,7 @@ import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.br.unifor.districommerce.usuarios.model.AtualizarPerfilRequest;
 import com.br.unifor.districommerce.usuarios.model.CadastroRequest;
 import com.br.unifor.districommerce.usuarios.model.RedefinirSenhaRequest;
 import com.br.unifor.districommerce.usuarios.model.TokenEmail;
@@ -67,7 +68,7 @@ class VerificacaoEmailServiceTest {
 
         assertThat(criado.isEmailConfirmado()).isFalse();
         ArgumentCaptor<String> tokenEnviado = ArgumentCaptor.forClass(String.class);
-        verify(emailService).enviarConfirmacao(eq("ana@exemplo.com"), eq("Ana"), tokenEnviado.capture());
+        verify(emailService).enviarConfirmacao(eq("ana@exemplo.com"), tokenEnviado.capture());
         ArgumentCaptor<TokenEmail> salvo = ArgumentCaptor.forClass(TokenEmail.class);
         verify(tokenRepository).save(salvo.capture());
 
@@ -120,6 +121,38 @@ class VerificacaoEmailServiceTest {
         verifyNoInteractions(emailService);
     }
 
+    // ---------- Troca de e-mail no perfil ----------
+
+    @Test
+    void trocaDeEmailInvalidaLinksDoEmailAntigoEEnviaConfirmacaoParaONovo() {
+        Usuario usuario = usuario();
+        AtualizarPerfilRequest req = new AtualizarPerfilRequest("Ana", "nova@exemplo.com", null, "senha12345");
+        when(usuarioService.buscar(usuario.getId())).thenReturn(usuario);
+        when(usuarioService.atualizar(usuario.getId(), req)).thenAnswer(inv -> {
+            usuario.setEmail("nova@exemplo.com");
+            usuario.setEmailConfirmado(false);
+            return usuario;
+        });
+
+        service.atualizarPerfil(usuario.getId(), req);
+
+        verify(tokenRepository).invalidarPendentes(eq(usuario.getId()), eq(TokenEmail.RECUPERACAO), any());
+        verify(tokenRepository).invalidarPendentes(eq(usuario.getId()), eq(TokenEmail.CONFIRMACAO), any());
+        verify(emailService).enviarConfirmacao(eq("nova@exemplo.com"), anyString());
+    }
+
+    @Test
+    void atualizacaoSemTrocaDeEmailNaoEnviaNada() {
+        Usuario usuario = usuario();
+        AtualizarPerfilRequest req = new AtualizarPerfilRequest("Ana Maria", "ana@exemplo.com", null, null);
+        when(usuarioService.buscar(usuario.getId())).thenReturn(usuario);
+        when(usuarioService.atualizar(usuario.getId(), req)).thenReturn(usuario);
+
+        service.atualizarPerfil(usuario.getId(), req);
+
+        verifyNoInteractions(emailService, tokenRepository);
+    }
+
     // ---------- Recuperação de senha ----------
 
     @Test
@@ -144,12 +177,13 @@ class VerificacaoEmailServiceTest {
         assertThat(salvo.getValue().getTipo()).isEqualTo(TokenEmail.RECUPERACAO);
         assertThat(salvo.getValue().getExpiraEm()).isBefore(Instant.now().plusSeconds(31 * 60));
         verify(tokenRepository).invalidarPendentes(eq(usuario.getId()), eq(TokenEmail.RECUPERACAO), any());
-        verify(emailService).enviarRecuperacao(eq("ana@exemplo.com"), eq("Ana"), anyString());
+        verify(emailService).enviarRecuperacao(eq("ana@exemplo.com"), anyString());
     }
 
     @Test
     void redefinicaoTrocaSenhaComBcryptEInvalidaOutrosLinks() {
         Usuario usuario = usuario();
+        usuario.setEmailConfirmado(false); // conta ainda pendente: o link de redefinição prova o e-mail
         TokenEmail t = token(usuario.getId(), TokenEmail.RECUPERACAO);
         when(tokenRepository.findByTokenHashAndTipo(VerificacaoEmailService.hash("xyz"), TokenEmail.RECUPERACAO))
                 .thenReturn(Optional.of(t));
@@ -159,6 +193,7 @@ class VerificacaoEmailServiceTest {
         service.redefinirSenha(new RedefinirSenhaRequest("xyz", "novaSenha99"));
 
         assertThat(passwordEncoder.matches("novaSenha99", usuario.getSenhaHash())).isTrue();
+        assertThat(usuario.isEmailConfirmado()).isTrue();
         verify(tokenRepository).invalidarPendentes(eq(usuario.getId()), eq(TokenEmail.RECUPERACAO), any());
     }
 
@@ -179,6 +214,7 @@ class VerificacaoEmailServiceTest {
         u.setEmail("ana@exemplo.com");
         u.setSenhaHash(passwordEncoder.encode("senha12345"));
         u.setPapel("CLIENTE");
+        u.setEmailConfirmado(true);
         return u;
     }
 

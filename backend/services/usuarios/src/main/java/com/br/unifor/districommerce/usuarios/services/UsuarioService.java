@@ -40,6 +40,7 @@ public class UsuarioService {
 
     public TokenResponse login(LoginRequest req) {
         Usuario usuario = repository.findByEmail(req.email().trim().toLowerCase())
+                .filter(u -> u.getAnonimizadoEm() == null)
                 .filter(u -> passwordEncoder.matches(req.senha(), u.getSenhaHash()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "E-mail ou senha inválidos"));
         // checado só depois da senha: não revela a terceiros quais contas estão pendentes
@@ -51,18 +52,29 @@ public class UsuarioService {
 
     public Usuario buscar(UUID id) {
         return repository.findById(id)
+                .filter(u -> u.getAnonimizadoEm() == null) // conta excluída não volta, nem com JWT ainda válido
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuário não encontrado"));
     }
 
     public Usuario atualizar(UUID id, AtualizarPerfilRequest req) {
         Usuario usuario = buscar(id);
         String novoEmail = req.email().trim().toLowerCase();
-        if (!novoEmail.equalsIgnoreCase(usuario.getEmail()) && repository.existsByEmail(novoEmail)) {
+        boolean trocaEmail = !novoEmail.equalsIgnoreCase(usuario.getEmail());
+        boolean trocaSenha = req.novaSenha() != null && !req.novaSenha().isBlank();
+        // JWT roubado não basta para trocar e-mail ou senha (e redirecionar a recuperação de senha)
+        if ((trocaEmail || trocaSenha)
+                && (req.senhaAtual() == null || !passwordEncoder.matches(req.senhaAtual(), usuario.getSenhaHash()))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe a senha atual correta para alterar e-mail ou senha");
+        }
+        if (trocaEmail && repository.existsByEmail(novoEmail)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "E-mail já cadastrado por outro usuário");
         }
         usuario.setNome(req.nome().trim());
         usuario.setEmail(novoEmail);
-        if (req.novaSenha() != null && !req.novaSenha().isBlank()) {
+        if (trocaEmail) {
+            usuario.setEmailConfirmado(false); // o e-mail novo só vale depois de confirmado
+        }
+        if (trocaSenha) {
             usuario.setSenhaHash(passwordEncoder.encode(req.novaSenha()));
         }
         return repository.save(usuario);

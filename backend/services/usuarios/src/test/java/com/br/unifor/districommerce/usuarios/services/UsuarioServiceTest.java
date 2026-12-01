@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -113,6 +114,15 @@ class UsuarioServiceTest {
     }
 
     @Test
+    void cadastroDiretoNasceSemEmailConfirmado() {
+        when(repository.existsByEmail("ana@exemplo.com")).thenReturn(false);
+        when(repository.save(any(Usuario.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        // padrão seguro: quem chamar cadastrar sem passar pela confirmação não ganha conta confirmada
+        assertThat(service.cadastrar(new CadastroRequest("Ana", "ana@exemplo.com", "senha12345"), "CLIENTE").isEmailConfirmado()).isFalse();
+    }
+
+    @Test
     void cadastroDeFornecedorGravaPapelFornecedor() {
         when(repository.existsByEmail("forn@exemplo.com")).thenReturn(false);
         when(repository.save(any(Usuario.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -130,7 +140,7 @@ class UsuarioServiceTest {
         when(repository.findById(usuario.getId())).thenReturn(Optional.of(usuario));
         when(repository.existsByEmail("bia@exemplo.com")).thenReturn(true);
 
-        assertThatThrownBy(() -> service.atualizar(usuario.getId(), new AtualizarPerfilRequest("Ana", "bia@exemplo.com", null)))
+        assertThatThrownBy(() -> service.atualizar(usuario.getId(), new AtualizarPerfilRequest("Ana", "bia@exemplo.com", null, "senha12345")))
                 .satisfies(e -> assertStatus(e, HttpStatus.CONFLICT));
         verify(repository, never()).save(any());
     }
@@ -142,7 +152,7 @@ class UsuarioServiceTest {
         when(repository.findById(usuario.getId())).thenReturn(Optional.of(usuario));
         when(repository.save(any(Usuario.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        Usuario atualizado = service.atualizar(usuario.getId(), new AtualizarPerfilRequest("Ana Maria", "ana@exemplo.com", "  "));
+        Usuario atualizado = service.atualizar(usuario.getId(), new AtualizarPerfilRequest("Ana Maria", "ana@exemplo.com", "  ", null));
 
         assertThat(atualizado.getNome()).isEqualTo("Ana Maria");
         assertThat(atualizado.getSenhaHash()).isEqualTo(hashAnterior);
@@ -154,9 +164,78 @@ class UsuarioServiceTest {
         when(repository.findById(usuario.getId())).thenReturn(Optional.of(usuario));
         when(repository.save(any(Usuario.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        Usuario atualizado = service.atualizar(usuario.getId(), new AtualizarPerfilRequest("Ana", "ana@exemplo.com", "novaSenha99"));
+        Usuario atualizado = service.atualizar(usuario.getId(), new AtualizarPerfilRequest("Ana", "ana@exemplo.com", "novaSenha99", "senha12345"));
 
         assertThat(passwordEncoder.matches("novaSenha99", atualizado.getSenhaHash())).isTrue();
+    }
+
+    @Test
+    void trocaDeEmailOuSenhaSemSenhaAtualCorretaRetorna400SemAlterarNada() {
+        Usuario usuario = usuario("ana@exemplo.com", "senha12345");
+        String hashAnterior = usuario.getSenhaHash();
+        when(repository.findById(usuario.getId())).thenReturn(Optional.of(usuario));
+
+        // cenário da revisão: com um JWT roubado, trocar o e-mail pelo do atacante e pedir a recuperação de senha
+        assertThatThrownBy(() -> service.atualizar(usuario.getId(), new AtualizarPerfilRequest("Ana", "atacante@exemplo.com", null, null)))
+                .satisfies(e -> assertStatus(e, HttpStatus.BAD_REQUEST));
+        assertThatThrownBy(() -> service.atualizar(usuario.getId(), new AtualizarPerfilRequest("Ana", "atacante@exemplo.com", null, "errada123")))
+                .satisfies(e -> assertStatus(e, HttpStatus.BAD_REQUEST));
+        assertThatThrownBy(() -> service.atualizar(usuario.getId(), new AtualizarPerfilRequest("Ana", "ana@exemplo.com", "tomada123", null)))
+                .satisfies(e -> assertStatus(e, HttpStatus.BAD_REQUEST));
+
+        assertThat(usuario.getEmail()).isEqualTo("ana@exemplo.com");
+        assertThat(usuario.getSenhaHash()).isEqualTo(hashAnterior);
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void trocaDeEmailComSenhaAtualDeixaNovoEmailPendenteDeConfirmacao() {
+        Usuario usuario = usuario("ana@exemplo.com", "senha12345");
+        when(repository.findById(usuario.getId())).thenReturn(Optional.of(usuario));
+        when(repository.existsByEmail("nova@exemplo.com")).thenReturn(false);
+        when(repository.save(any(Usuario.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        Usuario atualizado = service.atualizar(usuario.getId(), new AtualizarPerfilRequest("Ana", "Nova@Exemplo.com", null, "senha12345"));
+
+        assertThat(atualizado.getEmail()).isEqualTo("nova@exemplo.com");
+        assertThat(atualizado.isEmailConfirmado()).isFalse();
+    }
+
+    @Test
+    void trocaSoDoNomeNaoExigeSenhaAtualNemDesconfirmaEmail() {
+        Usuario usuario = usuario("ana@exemplo.com", "senha12345");
+        when(repository.findById(usuario.getId())).thenReturn(Optional.of(usuario));
+        when(repository.save(any(Usuario.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        Usuario atualizado = service.atualizar(usuario.getId(), new AtualizarPerfilRequest("Ana Maria", " ANA@exemplo.com ", null, null));
+
+        assertThat(atualizado.getNome()).isEqualTo("Ana Maria");
+        assertThat(atualizado.isEmailConfirmado()).isTrue();
+    }
+
+    @Test
+    void contaAnonimizadaNaoEEncontradaNemComJwtValido() {
+        Usuario usuario = usuario("ana@exemplo.com", "senha12345");
+        usuario.setAnonimizadoEm(Instant.now());
+        when(repository.findById(usuario.getId())).thenReturn(Optional.of(usuario));
+
+        assertThatThrownBy(() -> service.buscar(usuario.getId()))
+                .satisfies(e -> assertStatus(e, HttpStatus.NOT_FOUND));
+        // atualizar passa por buscar: a exclusão não pode ser revertida pelo PUT /usuarios/me
+        assertThatThrownBy(() -> service.atualizar(usuario.getId(), new AtualizarPerfilRequest("Ana", "ana@exemplo.com", null, null)))
+                .satisfies(e -> assertStatus(e, HttpStatus.NOT_FOUND));
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void loginDeContaAnonimizadaRetorna401MesmoComSenhaCerta() {
+        Usuario usuario = usuario("ana@exemplo.com", "senha12345");
+        usuario.setAnonimizadoEm(Instant.now());
+        when(repository.findByEmail("ana@exemplo.com")).thenReturn(Optional.of(usuario));
+
+        assertThatThrownBy(() -> service.login(new LoginRequest("ana@exemplo.com", "senha12345")))
+                .satisfies(e -> assertStatus(e, HttpStatus.UNAUTHORIZED));
+        verifyNoInteractions(tokenService);
     }
 
     @Test
@@ -177,6 +256,7 @@ class UsuarioServiceTest {
         u.setEmail(email);
         u.setSenhaHash(passwordEncoder.encode(senha));
         u.setPapel("CLIENTE");
+        u.setEmailConfirmado(true);
         return u;
     }
 

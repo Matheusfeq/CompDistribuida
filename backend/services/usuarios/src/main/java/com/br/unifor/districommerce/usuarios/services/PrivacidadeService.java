@@ -1,5 +1,6 @@
 package com.br.unifor.districommerce.usuarios.services;
 
+import java.time.Instant;
 import java.util.UUID;
 
 import com.br.unifor.districommerce.usuarios.model.DadosPessoais;
@@ -43,6 +44,7 @@ public class PrivacidadeService {
         usuario.setEmail("removido-" + usuarioId + "@anonimizado.invalid");
         // senha aleatória que ninguém conhece: a conta não entra mais
         usuario.setSenhaHash(passwordEncoder.encode(UUID.randomUUID().toString()));
+        usuario.setAnonimizadoEm(Instant.now());
         usuarioRepository.save(usuario);
         enderecoRepository.deleteAll(enderecoRepository.findByUsuarioId(usuarioId));
         tokenRepository.apagarDoUsuario(usuarioId);

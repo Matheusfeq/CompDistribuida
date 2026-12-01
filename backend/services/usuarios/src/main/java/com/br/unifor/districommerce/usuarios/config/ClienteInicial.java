@@ -51,6 +51,8 @@ public class ClienteInicial implements CommandLineRunner {
                         new CadastroRequest(nome.trim(), emailNormalizado, senha),
                         "CLIENTE"
                 );
+                cliente.setEmailConfirmado(true); // conta semeada não passa pela confirmação por e-mail
+                cliente = usuarioRepository.save(cliente);
             } catch (DataIntegrityViolationException | ResponseStatusException e) {
                 cliente = usuarioRepository.findByEmail(emailNormalizado).orElse(null);
             }
@@ -58,6 +60,10 @@ public class ClienteInicial implements CommandLineRunner {
             boolean alterado = false;
             if (!"CLIENTE".equals(cliente.getPapel())) {
                 cliente.setPapel("CLIENTE");
+                alterado = true;
+            }
+            if (!cliente.isEmailConfirmado()) {
+                cliente.setEmailConfirmado(true);
                 alterado = true;
             }
             if (!passwordEncoder.matches(senha, cliente.getSenhaHash())) {

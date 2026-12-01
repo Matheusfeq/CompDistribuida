@@ -132,12 +132,18 @@ export interface paths {
         };
         /** Dados do usuário logado */
         get: operations["buscarPerfil"];
-        /** Atualiza nome, e-mail e opcionalmente a senha do usuário logado */
+        /**
+         * Atualiza nome, e-mail e opcionalmente a senha do usuário logado
+         * @description Trocar o e-mail ou a senha exige `senhaAtual` (400 se ausente ou incorreta).
+         *     O e-mail novo fica pendente: o login só volta depois de confirmar o link enviado a ele,
+         *     e os links ainda não usados do e-mail anterior deixam de valer.
+         */
         put: operations["atualizarPerfil"];
         post?: never;
         /**
          * Anonimiza a conta do usuário logado (LGPD); exige a senha atual
          * @description Nome e e-mail são anonimizados, a senha é invalidada e os endereços são apagados no serviço de Usuários.
+         *     Depois disso, todas as rotas /usuarios/me/** respondem 404, mesmo com o JWT ainda válido.
          *     Pedidos já feitos ficam no serviço de Pedidos sem alteração.
          */
         delete: operations["excluirConta"];
@@ -589,6 +595,8 @@ export interface components {
             /** Format: email */
             email: string;
             novaSenha?: string | null;
+            /** @description Obrigatória para trocar e-mail ou senha */
+            senhaAtual?: string | null;
         };
         LoginEntrada: {
             email: string;
@@ -1269,6 +1277,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["NaoAutenticado"];
+            404: components["responses"]["NaoEncontrado"];
         };
     };
     adicionarEndereco: {
@@ -1295,6 +1304,7 @@ export interface operations {
             };
             400: components["responses"]["DadosInvalidos"];
             401: components["responses"]["NaoAutenticado"];
+            404: components["responses"]["NaoEncontrado"];
         };
     };
     atualizarEndereco: {

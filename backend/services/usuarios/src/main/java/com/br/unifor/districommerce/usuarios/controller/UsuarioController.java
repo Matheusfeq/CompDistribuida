@@ -11,6 +11,7 @@ import com.br.unifor.districommerce.usuarios.model.Usuario;
 import com.br.unifor.districommerce.usuarios.services.EnderecoService;
 import com.br.unifor.districommerce.usuarios.services.PrivacidadeService;
 import com.br.unifor.districommerce.usuarios.services.UsuarioService;
+import com.br.unifor.districommerce.usuarios.services.VerificacaoEmailService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -35,6 +36,7 @@ public class UsuarioController {
     private final UsuarioService usuarioService;
     private final EnderecoService enderecoService;
     private final PrivacidadeService privacidadeService;
+    private final VerificacaoEmailService verificacaoEmailService;
 
     @GetMapping
     public Usuario perfil(@AuthenticationPrincipal Jwt jwt) {
@@ -44,7 +46,7 @@ public class UsuarioController {
     @PutMapping
     public Usuario atualizarPerfil(@AuthenticationPrincipal Jwt jwt,
                                    @Valid @RequestBody AtualizarPerfilRequest request) {
-        return usuarioService.atualizar(idDo(jwt), request);
+        return verificacaoEmailService.atualizarPerfil(idDo(jwt), request);
     }
 
     @DeleteMapping
@@ -83,7 +85,8 @@ public class UsuarioController {
         return ResponseEntity.noContent().build();
     }
 
+    // Passa por buscar: conta anonimizada responde 404 em todas as rotas, inclusive endereços
     private UUID idDo(Jwt jwt) {
-        return UUID.fromString(jwt.getSubject());
+        return usuarioService.buscar(UUID.fromString(jwt.getSubject())).getId();
     }
 }

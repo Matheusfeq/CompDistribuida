@@ -10,6 +10,7 @@ import java.util.Base64;
 import java.util.HexFormat;
 import java.util.UUID;
 
+import com.br.unifor.districommerce.usuarios.model.AtualizarPerfilRequest;
 import com.br.unifor.districommerce.usuarios.model.CadastroRequest;
 import com.br.unifor.districommerce.usuarios.model.RedefinirSenhaRequest;
 import com.br.unifor.districommerce.usuarios.model.TokenEmail;
@@ -63,6 +64,18 @@ public class VerificacaoEmailService {
         usuarioRepository.save(usuario);
     }
 
+    /** Troca de e-mail: invalida os links do e-mail antigo e manda a confirmação para o novo. */
+    @Transactional
+    public Usuario atualizarPerfil(UUID id, AtualizarPerfilRequest req) {
+        String emailAnterior = usuarioService.buscar(id).getEmail();
+        Usuario usuario = usuarioService.atualizar(id, req);
+        if (!usuario.getEmail().equals(emailAnterior)) {
+            tokenRepository.invalidarPendentes(id, TokenEmail.RECUPERACAO, Instant.now());
+            enviarConfirmacao(usuario); // também invalida as confirmações pendentes
+        }
+        return usuario;
+    }
+
     /** Não revela se o e-mail existe: quem chama sempre responde 202. */
     @Transactional
     public void reenviarConfirmacao(String email) {
@@ -76,7 +89,7 @@ public class VerificacaoEmailService {
     public void solicitarRecuperacao(String email) {
         usuarioRepository.findByEmail(email.trim().toLowerCase()).ifPresent(u -> {
             String token = novoToken(u.getId(), TokenEmail.RECUPERACAO, Duration.ofMinutes(recuperacaoMinutos));
-            emailService.enviarRecuperacao(u.getEmail(), u.getNome(), token);
+            emailService.enviarRecuperacao(u.getEmail(), token);
         });
     }
 
@@ -85,13 +98,14 @@ public class VerificacaoEmailService {
         TokenEmail t = consumir(req.token(), TokenEmail.RECUPERACAO, "Link de redefinição inválido ou expirado");
         Usuario usuario = usuarioService.buscar(t.getUsuarioId());
         usuario.setSenhaHash(passwordEncoder.encode(req.novaSenha()));
+        usuario.setEmailConfirmado(true); // quem abriu o link provou ser dono do e-mail
         usuarioRepository.save(usuario);
         tokenRepository.invalidarPendentes(usuario.getId(), TokenEmail.RECUPERACAO, Instant.now());
     }
 
     private void enviarConfirmacao(Usuario usuario) {
         String token = novoToken(usuario.getId(), TokenEmail.CONFIRMACAO, Duration.ofHours(confirmacaoHoras));
-        emailService.enviarConfirmacao(usuario.getEmail(), usuario.getNome(), token);
+        emailService.enviarConfirmacao(usuario.getEmail(), token);
     }
 
     private String novoToken(UUID usuarioId, String tipo, Duration validade) {
