@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { ApiError } from '../../../shared/api/httpClient';
 import { sharedQueries } from '../../../shared/api/sharedQueries';
 import { useServerQuery } from '../../../shared/api/useQuery';
 import { Endereco } from '../../../shared/model/account';
@@ -41,6 +42,8 @@ export function useAccount({ modoInicial, onAutenticado }: UseAccountOptions) {
   const [emailAuth, setEmailAuth] = useState('');
   const [senhaAuth, setSenhaAuth] = useState('');
   const [submetendoAuth, setSubmetendoAuth] = useState(false);
+  const [cadastroFornecedor, setCadastroFornecedor] = useState(false);
+  const [confirmacaoPendente, setConfirmacaoPendente] = useState(false);
 
   // Estado de edição do perfil
   const [nomePerfil, setNomePerfil] = useState('');
@@ -93,9 +96,17 @@ export function useAccount({ modoInicial, onAutenticado }: UseAccountOptions) {
   const submeterAutenticacao = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmetendoAuth(true);
+    setConfirmacaoPendente(false);
     try {
       if (modoCadastro) {
-        await accountApi.cadastrar(nomeAuth, emailAuth, senhaAuth);
+        // Conta nova só entra depois de confirmar o e-mail: volta para o login em vez de autenticar
+        const cadastrar = cadastroFornecedor ? accountApi.cadastrarFornecedor : accountApi.cadastrar;
+        await cadastrar(nomeAuth, emailAuth, senhaAuth);
+        setModoCadastro(false);
+        setSenhaAuth('');
+        setConfirmacaoPendente(true);
+        mostrarAviso('ok', `Enviamos um link de confirmação para ${emailAuth}. Abra o e-mail para ativar a conta.`);
+        return;
       }
       const res = await accountApi.login(emailAuth, senhaAuth);
       const perfil = await iniciarSessao(res.token);
@@ -105,9 +116,21 @@ export function useAccount({ modoInicial, onAutenticado }: UseAccountOptions) {
         onAutenticado(totalUnidades > 0 ? 'carrinho' : 'catalogo');
       }
     } catch (err: unknown) {
+      if (err instanceof ApiError && err.status === 403) {
+        setConfirmacaoPendente(true);
+      }
       mostrarAviso('erro', err instanceof Error ? err.message : 'Não foi possível autenticar');
     } finally {
       setSubmetendoAuth(false);
+    }
+  };
+
+  const reenviarConfirmacao = async () => {
+    try {
+      await accountApi.reenviarConfirmacao(emailAuth);
+      mostrarAviso('ok', `Se a conta ${emailAuth} estiver pendente, um novo link foi enviado.`);
+    } catch (err: unknown) {
+      mostrarAviso('erro', err instanceof Error ? err.message : 'Não foi possível reenviar o e-mail');
     }
   };
 
@@ -260,6 +283,10 @@ export function useAccount({ modoInicial, onAutenticado }: UseAccountOptions) {
     submetendoAuth,
     autenticarDireto,
     submeterAutenticacao,
+    cadastroFornecedor,
+    setCadastroFornecedor,
+    confirmacaoPendente,
+    reenviarConfirmacao,
     nomePerfil,
     setNomePerfil,
     emailPerfil,

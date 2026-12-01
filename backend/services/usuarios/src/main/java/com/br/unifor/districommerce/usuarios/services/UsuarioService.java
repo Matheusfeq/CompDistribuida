@@ -42,6 +42,10 @@ public class UsuarioService {
         Usuario usuario = repository.findByEmail(req.email().trim().toLowerCase())
                 .filter(u -> passwordEncoder.matches(req.senha(), u.getSenhaHash()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "E-mail ou senha inválidos"));
+        // checado só depois da senha: não revela a terceiros quais contas estão pendentes
+        if (!usuario.isEmailConfirmado()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Confirme seu e-mail antes de entrar. Verifique sua caixa de entrada.");
+        }
         return tokenService.gerar(usuario);
     }
 

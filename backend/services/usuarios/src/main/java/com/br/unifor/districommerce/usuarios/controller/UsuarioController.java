@@ -4,9 +4,12 @@ import java.util.List;
 import java.util.UUID;
 
 import com.br.unifor.districommerce.usuarios.model.AtualizarPerfilRequest;
+import com.br.unifor.districommerce.usuarios.model.DadosPessoais;
 import com.br.unifor.districommerce.usuarios.model.Endereco;
+import com.br.unifor.districommerce.usuarios.model.ExclusaoContaRequest;
 import com.br.unifor.districommerce.usuarios.model.Usuario;
 import com.br.unifor.districommerce.usuarios.services.EnderecoService;
+import com.br.unifor.districommerce.usuarios.services.PrivacidadeService;
 import com.br.unifor.districommerce.usuarios.services.UsuarioService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -31,6 +34,7 @@ public class UsuarioController {
 
     private final UsuarioService usuarioService;
     private final EnderecoService enderecoService;
+    private final PrivacidadeService privacidadeService;
 
     @GetMapping
     public Usuario perfil(@AuthenticationPrincipal Jwt jwt) {
@@ -41,6 +45,18 @@ public class UsuarioController {
     public Usuario atualizarPerfil(@AuthenticationPrincipal Jwt jwt,
                                    @Valid @RequestBody AtualizarPerfilRequest request) {
         return usuarioService.atualizar(idDo(jwt), request);
+    }
+
+    @DeleteMapping
+    public ResponseEntity<Void> excluirConta(@AuthenticationPrincipal Jwt jwt,
+                                             @Valid @RequestBody ExclusaoContaRequest request) {
+        privacidadeService.anonimizar(idDo(jwt), request.senha());
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/dados")
+    public DadosPessoais exportarDados(@AuthenticationPrincipal Jwt jwt) {
+        return privacidadeService.exportar(idDo(jwt));
     }
 
     @GetMapping("/enderecos")

@@ -73,6 +73,7 @@ docker compose --env-file .env.local up -d --build
 - **Kafka UI**: `http://localhost:8090`. Em *Topics*, abra `pedidos-events`, `estoque-events`, `pagamentos-events` ou `logistica-events` e veja em *Messages* cada evento da Saga com o JSON completo. Mensagens que falharam 3 vezes ficam nos tópicos `<tópico>-dlt`.
 - **Circuit breakers**: `http://localhost:8083/actuator/circuitbreakers` (Pedidos → Produtos) e `http://localhost:8085/actuator/circuitbreakers` (Pagamentos → Gateway). O estado do segundo também aparece em *Admin → Gerenciar Pagamentos*.
 - **MQTT**: broker em `localhost:1883`. Para ver os caminhões ao vivo: `docker compose exec mosquitto mosquitto_sub -t 'districommerce/veiculos/#' -v`.
+- **Mailpit** (e-mails de teste): `http://localhost:8025`. Os e-mails de confirmação de cadastro e de redefinição de senha chegam aqui; nada sai para a internet.
 - **ADMIN inicial**: `admin@districommerce.com` / `admin12345`
 - **CLIENTE inicial**: `cliente@districommerce.com` / `cliente12345` (já com endereço padrão cadastrado)
 
@@ -80,8 +81,11 @@ docker compose --env-file .env.local up -d --build
 
 | Método | Rota | Acesso |
 |---|---|---|
-| POST | `/auth/cadastro`, `/auth/login` | público |
-| GET / POST / DELETE | `/usuarios/me`, `/usuarios/me/enderecos` | logado |
+| POST | `/auth/cadastro`, `/auth/cadastro/fornecedor`, `/auth/login` | público |
+| POST | `/auth/confirmar-email`, `/auth/reenviar-confirmacao`, `/auth/recuperar-senha`, `/auth/redefinir-senha` | público |
+| GET / PUT / DELETE | `/usuarios/me` (DELETE anonimiza a conta, pede a senha) | logado |
+| GET | `/usuarios/me/dados` (exporta perfil e endereços) | logado |
+| GET / POST / DELETE | `/usuarios/me/enderecos` | logado |
 | GET | `/produtos`, `/produtos/{id}`, `/categorias` | público |
 | POST / PUT / DELETE | `/produtos`, `/produtos/{id}`, `/categorias` | ADMIN |
 | GET | `/estoque`, `/estoque/{produtoId}` | público |
@@ -103,3 +107,18 @@ docker compose --env-file .env.local up -d --build
 5. **Last Will**: `docker compose kill iot-simulador`. Em *Gerenciar Pedidos*, a frota fica `OFFLINE`. `docker compose start iot-simulador` traz de volta.
 6. **DLT**: publique uma mensagem inválida em `pedidos-events` pelo Kafka UI. Ela aparece em `pedidos-events-dlt`, com o motivo nos headers.
 7. **Carga por CSV**: em *Gerenciar Itens*, *Baixar modelo CSV* e depois *Importar CSV*. As linhas com erro voltam num relatório com o número da linha e o motivo.
+
+## Perfil Fornecedor, e-mails (Mailpit) e dados pessoais
+
+1. **Cadastro com confirmação**: em *Criar conta*, escolha *Cliente* ou *Fornecedor*. A conta só entra depois de confirmar o e-mail: abra `http://localhost:8025`, abra a mensagem e clique no link. Login antes disso responde *Confirme seu e-mail*, com a opção de reenviar o link. As contas semeadas e as que já existiam no banco continuam confirmadas.
+2. **Fornecedor**: entra, vê e edita os próprios dados em *Minha conta* (o papel aparece no selo ao lado do nome). Não tem acesso às rotas de ADMIN.
+3. **Esqueci minha senha**: na tela de login, informe o e-mail; o link chega no Mailpit e leva à tela de nova senha.
+4. Os links valem uma única vez: confirmação por 24 h e redefinição por 30 min (`EMAIL_CONFIRMACAO_HORAS`, `EMAIL_RECUPERACAO_MINUTOS`). O banco guarda só o hash SHA-256 do token. Pedir um link novo invalida o anterior.
+5. **Privacidade (LGPD)**: em *Minha conta*, o quadro *Privacidade e seus dados* descreve os dados guardados, baixa o perfil e os endereços em JSON e exclui a conta (com a senha atual).
+
+Limitações conhecidas (não é uma declaração de conformidade com a LGPD):
+- A exclusão anonimiza nome e e-mail, invalida a senha e apaga os endereços **só no serviço de Usuários**. Pedidos, pagamentos e entregas já feitos (inclusive a cópia do endereço gravada no pedido) não são alterados.
+- A exportação cobre só o que o serviço de Usuários guarda; os pedidos continuam em *Minhas compras*.
+- O JWT já emitido continua válido até expirar (120 min) depois de redefinir a senha ou excluir a conta: o projeto não tem revogação de token.
+- O aviso de privacidade descreve o funcionamento técnico do sistema; não é uma política jurídica.
+- **Kubernetes pendente**: o Mailpit e as variáveis de e-mail (`MAIL_HOST`, `MAIL_PORT`, `FRONTEND_URL`) estão só no `docker-compose.yml`. No minikube o serviço de Usuários sobe, mas os e-mails não são entregues (a falha de envio só vai para o log).

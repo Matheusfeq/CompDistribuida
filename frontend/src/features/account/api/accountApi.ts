@@ -2,6 +2,7 @@ import { consultarCepBrasil, httpRequest } from '../../../shared/api/httpClient'
 import {
   AtualizarPerfilEntrada,
   DadosCepBrasil,
+  DadosPessoais,
   Endereco,
   EnderecoEntrada,
   TokenDeAcesso,
@@ -22,6 +23,30 @@ export const accountApi = {
       method: 'POST',
       body: { nome, email, senha },
     }),
+
+  cadastrarFornecedor: (nome: string, email: string, senha: string) =>
+    httpRequest<Usuario>('/auth/cadastro/fornecedor', {
+      method: 'POST',
+      body: { nome, email, senha },
+    }),
+
+  confirmarEmail: (token: string) =>
+    httpRequest<void>('/auth/confirmar-email', { method: 'POST', body: { token } }),
+
+  reenviarConfirmacao: (email: string) =>
+    httpRequest<void>('/auth/reenviar-confirmacao', { method: 'POST', body: { email } }),
+
+  recuperarSenha: (email: string) =>
+    httpRequest<void>('/auth/recuperar-senha', { method: 'POST', body: { email } }),
+
+  redefinirSenha: (token: string, novaSenha: string) =>
+    httpRequest<void>('/auth/redefinir-senha', { method: 'POST', body: { token, novaSenha } }),
+
+  exportarDados: () =>
+    httpRequest<DadosPessoais>('/usuarios/me/dados', { authenticated: true }),
+
+  excluirConta: (senha: string) =>
+    httpRequest<void>('/usuarios/me', { method: 'DELETE', body: { senha }, authenticated: true }),
 
   atualizarPerfil: (payload: AtualizarPerfilEntrada) =>
     httpRequest<Usuario>('/usuarios/me', {

@@ -101,6 +101,27 @@ class UsuarioServiceTest {
                 .hasMessageContaining("E-mail ou senha inválidos");
     }
 
+    @Test
+    void loginDeContaSemEmailConfirmadoRetorna403SemGerarToken() {
+        Usuario usuario = usuario("ana@exemplo.com", "senha12345");
+        usuario.setEmailConfirmado(false);
+        when(repository.findByEmail("ana@exemplo.com")).thenReturn(Optional.of(usuario));
+
+        assertThatThrownBy(() -> service.login(new LoginRequest("ana@exemplo.com", "senha12345")))
+                .satisfies(e -> assertStatus(e, HttpStatus.FORBIDDEN));
+        verifyNoInteractions(tokenService);
+    }
+
+    @Test
+    void cadastroDeFornecedorGravaPapelFornecedor() {
+        when(repository.existsByEmail("forn@exemplo.com")).thenReturn(false);
+        when(repository.save(any(Usuario.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        Usuario usuario = service.cadastrar(new CadastroRequest("Forn", "forn@exemplo.com", "senha12345"), "FORNECEDOR");
+
+        assertThat(usuario.getPapel()).isEqualTo("FORNECEDOR");
+    }
+
     // ---------- Perfil ----------
 
     @Test

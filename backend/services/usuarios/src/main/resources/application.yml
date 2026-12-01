@@ -22,6 +22,14 @@ spring:
   flyway:
     schemas: usuarios
     create-schemas: false
+  # SMTP do Mailpit no ambiente local (docker compose); sem autenticação nem TLS
+  mail:
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:1025}
+    properties:
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
   security:
     oauth2:
       resourceserver:
@@ -31,6 +39,9 @@ spring:
           authority-prefix: ROLE_
 
 management:
+  health:
+    mail:
+      enabled: false   # SMTP fora do ar não deve derrubar o health do serviço
   metrics:
     distribution:
       percentiles-histogram:
@@ -51,6 +62,13 @@ jwt:
   private-key: ${JWT_PRIVATE_KEY}
   public-key: ${JWT_PUBLIC_KEY}
   expiracao-minutos: ${JWT_EXPIRACAO_MINUTOS:120}
+
+# Links de confirmação de cadastro e de recuperação de senha
+email:
+  remetente: ${MAIL_REMETENTE:nao-responda@districommerce.local}
+  frontend-url: ${FRONTEND_URL:http://localhost:3000}
+  confirmacao-horas: ${EMAIL_CONFIRMACAO_HORAS:24}
+  recuperacao-minutos: ${EMAIL_RECUPERACAO_MINUTOS:30}
 
 # Cria um ADMIN na subida se ainda não existir (vazio = não cria)
 admin:

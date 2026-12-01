@@ -1,6 +1,19 @@
-import React from 'react';
-import { Badge, Button, Card, Input } from '../../../shared/ui/primitives';
+import React, { useState } from 'react';
+import { Badge, Button, Card, Input, Select } from '../../../shared/ui/primitives';
+import { ConfirmarEmail } from '../components/ConfirmarEmail';
+import { EsqueciSenha } from '../components/EsqueciSenha';
+import { PrivacidadeCard } from '../components/PrivacidadeCard';
+import { RedefinirSenha } from '../components/RedefinirSenha';
 import { useAccount } from '../hooks/useAccount';
+
+type TelaExtra = 'confirmar' | 'redefinir' | 'esqueci' | null;
+
+// Links dos e-mails abrem /confirmar-email?token=… e /redefinir-senha?token=…
+function telaDoLink(): TelaExtra {
+  if (window.location.pathname.startsWith('/confirmar-email')) return 'confirmar';
+  if (window.location.pathname.startsWith('/redefinir-senha')) return 'redefinir';
+  return null;
+}
 
 type AccountPageProps = {
   modoInicial?: 'login' | 'cadastro';
@@ -30,6 +43,10 @@ export const AccountPage: React.FC<AccountPageProps> = ({
     submetendoAuth,
     autenticarDireto,
     submeterAutenticacao,
+    cadastroFornecedor,
+    setCadastroFornecedor,
+    confirmacaoPendente,
+    reenviarConfirmacao,
     nomePerfil,
     setNomePerfil,
     emailPerfil,
@@ -52,7 +69,27 @@ export const AccountPage: React.FC<AccountPageProps> = ({
     excluirEndereco,
   } = useAccount({ modoInicial, onAutenticado });
 
+  const [telaExtra, setTelaExtra] = useState<TelaExtra>(telaDoLink);
+  const [token] = useState(() => new URLSearchParams(window.location.search).get('token') ?? '');
+
+  const irParaLogin = () => {
+    // tira o token da barra de endereço e do histórico
+    window.history.replaceState(null, '', '/conta');
+    setTelaExtra(null);
+    setModoCadastro(false);
+  };
+
+  if (telaExtra === 'confirmar') {
+    return <ConfirmarEmail token={token} onIrParaLogin={irParaLogin} />;
+  }
+  if (telaExtra === 'redefinir') {
+    return <RedefinirSenha token={token} onIrParaLogin={irParaLogin} />;
+  }
+
   if (!autenticado || !usuario) {
+    if (telaExtra === 'esqueci') {
+      return <EsqueciSenha emailInicial={emailAuth} onVoltar={() => setTelaExtra(null)} />;
+    }
     return (
       <div className="max-w-4xl mx-auto">
         <Card className="max-w-md mx-auto space-y-5 p-7">
@@ -88,6 +125,16 @@ export const AccountPage: React.FC<AccountPageProps> = ({
                 onChange={(e) => setNomeAuth(e.target.value)}
               />
             )}
+            {modoCadastro && (
+              <Select
+                label="Tipo de conta"
+                value={cadastroFornecedor ? 'FORNECEDOR' : 'CLIENTE'}
+                onChange={(e) => setCadastroFornecedor(e.target.value === 'FORNECEDOR')}
+              >
+                <option value="CLIENTE">Cliente</option>
+                <option value="FORNECEDOR">Fornecedor</option>
+              </Select>
+            )}
             <Input
               label="E-mail"
               type="email"
@@ -103,6 +150,37 @@ export const AccountPage: React.FC<AccountPageProps> = ({
               value={senhaAuth}
               onChange={(e) => setSenhaAuth(e.target.value)}
             />
+            {modoCadastro ? (
+              <p className="text-[11px] text-ink-muted">
+                Guardamos seu nome, e-mail e senha (apenas como hash) para o acesso à conta. Depois do
+                cadastro, confirme o e-mail pelo link que enviaremos.
+              </p>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setTelaExtra('esqueci')}
+                className="text-xs font-medium text-brand-navy hover:underline cursor-pointer"
+              >
+                Esqueci minha senha
+              </button>
+            )}
+            {confirmacaoPendente && !modoCadastro && (
+              <div className="rounded-md bg-brand-amber-soft border border-brand-amber/40 p-3 space-y-2">
+                <p className="text-xs text-brand-navy">
+                  Sua conta aguarda a confirmação do e-mail. Não recebeu o link?
+                </p>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  className="w-full"
+                  disabled={!emailAuth}
+                  onClick={() => void reenviarConfirmacao()}
+                >
+                  Reenviar e-mail de confirmação
+                </Button>
+              </div>
+            )}
             <div className="space-y-2 pt-1">
               <Button
                 type="submit"
@@ -226,6 +304,13 @@ export const AccountPage: React.FC<AccountPageProps> = ({
               </Button>
             </form>
           </Card>
+
+          <PrivacidadeCard
+            onContaExcluida={() => {
+              encerrarSessao();
+              onSessaoEncerrada();
+            }}
+          />
 
           <Card className="space-y-3.5">
             <div className="flex items-center justify-between">
